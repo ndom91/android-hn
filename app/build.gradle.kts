@@ -18,6 +18,8 @@ android {
         // CI passes its run number so every build is a newer version.
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
         // The latest released version. CI bumps the patch for each release; raise it here for a new minor.
+        // The commit CI built from, shown in Settings; local builds say "dev".
+        buildConfigField("String", "GIT_COMMIT", "\"${System.getenv("GITHUB_SHA")?.take(7) ?: "dev"}\"")
         versionName = "0.1.41"
 
         // sherpa-onnx's native voices are only shipped for 64-bit ARM: every recent phone, and
@@ -56,6 +58,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

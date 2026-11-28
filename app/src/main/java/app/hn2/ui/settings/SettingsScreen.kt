@@ -47,7 +47,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.hn2.BuildConfig
 import app.hn2.account
 import app.hn2.ui.account.LoginDialog
 import app.hn2.ui.account.signedInUser
@@ -114,6 +116,15 @@ private fun SettingsOverview(onBack: () -> Unit, onOpen: (SettingsPage) -> Unit)
                     Text("Log out", Modifier.padding(start = 8.dp))
                 }
             }
+            Text(
+                "hn2 ${BuildConfig.VERSION_NAME} · ${BuildConfig.GIT_COMMIT}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+            )
         }
     }
     if (showLogin) LoginDialog(onDismiss = { showLogin = false })
