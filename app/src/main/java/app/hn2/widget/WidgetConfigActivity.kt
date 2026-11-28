@@ -338,7 +338,7 @@ private fun WidgetPreview(settings: WidgetSettings, stories: List<WidgetStory>) 
     }
 }
 
-/** The preview's copy of widget_story_meta.xml. */
+/** The preview's copy of StoryMeta in StoriesWidget.kt. */
 @Composable
 private fun PreviewMeta(story: WidgetStory, theme: WidgetTheme, style: TextStyle) {
     val pointsColor = if (story.isHot) HnOrange else theme.secondary

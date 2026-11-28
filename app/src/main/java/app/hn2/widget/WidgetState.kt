@@ -57,7 +57,7 @@ enum class WidgetTheme(
 ) {
     DARK("Dark", Color(0xF22A2D30), Color(0xFFF2F2F2), Color(0xFFA0A4A8)),
     // Dark glass; the widget draws it with drawable/widget_glass.xml for the hairline edge.
-    TRANSPARENT("Transparent", Color(0xCC24282B), Color(0xFFFFFFFF), Color(0xFFA8ADB2)),
+    TRANSPARENT("Transparent", Color(0xB324282B), Color(0xFFFFFFFF), Color(0xFFA8ADB2)),
     LIGHT("Light", Color(0xF2FFFFFF), Color(0xFF1A1A1A), Color(0xFF666666));
 
     companion object {

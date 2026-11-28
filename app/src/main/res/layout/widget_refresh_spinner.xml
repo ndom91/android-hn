@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The widget's refresh icon spinning while it loads, for the Dark and Transparent themes. A widget can only animate
+  a few built-in views, and an indeterminate ProgressBar is one of them. The tint is set here because
+  a widget can't tint a ProgressBar from code before Android 12; it matches WidgetTheme's text color.
+-->
+<ProgressBar xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/spinner"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:indeterminate="true"
+    android:indeterminateDrawable="@drawable/widget_refresh_spin"
+    android:indeterminateDuration="800"
+    android:indeterminateTint="#FFF2F2F2" />

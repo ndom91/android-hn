@@ -87,8 +87,13 @@ row flattening, HTML parsing, formatting) out of composables so it stays testabl
   drew all widget TextView text in the system font, ignoring `android:fontFamily` (bundled fonts
   included), and that font has no bold, so Glance's `FontWeight.Bold` and `textStyle="bold"`
   did nothing. Titles are bolded with the `FAKE_BOLD_TEXT_FLAG` paint flag instead (`storyText`).
-  The meta layout still asks for JetBrains Mono, which applies on phones that allow it. Its
-  icons are ImageViews tinted from code, because widget text can't hold image spans.
+  The meta layout still asks for JetBrains Mono, which applies on phones that allow it. The meta
+  line is a Glance `Row` of tinted icon images and one of these TextViews per number and the site,
+  because widget text can't hold image spans. (A single LinearLayout with ImageViews, embedded the
+  same way, took up space but drew nothing on a real phone.)
+- **The refresh icon spins while the widget loads.** A widget can only animate a few built-in views;
+  the spinner is an indeterminate `ProgressBar` whose drawable is the refresh icon
+  (`widget_refresh_spinner.xml`, `_light` for the Light theme; their tint matches the theme's text).
 - **Widget taps and `ItemActivity` share an extra name.** The widget passes the story ID as an
   action parameter whose key is `ItemActivity.EXTRA_ITEM_ID`. Change both together.
 - **Never put the article WebView inside another scroll container.** It is `match_parent` and

@@ -114,9 +114,9 @@ private fun WidgetContent(prefs: Preferences) {
                     modifier = GlanceModifier.size(header.widthDp.dp, header.heightDp.dp),
                 )
             }
+            // While loading, the spinning refresh icon shows it, so the last update time stays put.
             val status = when {
-                loading -> "…"
-                error != null -> "offline"
+                error != null && !loading -> "offline"
                 updatedAt != null -> DateFormat.getTimeFormat(context).format(Date(updatedAt))
                 else -> ""
             }
@@ -128,15 +128,18 @@ private fun WidgetContent(prefs: Preferences) {
                     modifier = GlanceModifier.size(time.widthDp.dp, time.heightDp.dp),
                 )
             }
-            Image(
-                provider = ImageProvider(R.drawable.ic_refresh),
-                contentDescription = "Refresh",
-                colorFilter = ColorFilter.tint(ColorProvider(theme.text)),
-                modifier = GlanceModifier
-                    .size(36.dp)
-                    .padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 0.dp)
-                    .clickable(actionRunCallback<RefreshAction>()),
-            )
+            val refreshModifier = GlanceModifier.size(36.dp).padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 0.dp)
+            if (loading) {
+                val spinner = if (theme == WidgetTheme.LIGHT) R.layout.widget_refresh_spinner_light else R.layout.widget_refresh_spinner
+                AndroidRemoteViews(RemoteViews(context.packageName, spinner), refreshModifier)
+            } else {
+                Image(
+                    provider = ImageProvider(R.drawable.ic_refresh),
+                    contentDescription = "Refresh",
+                    colorFilter = ColorFilter.tint(ColorProvider(theme.text)),
+                    modifier = refreshModifier.clickable(actionRunCallback<RefreshAction>()),
+                )
+            }
         }
 
         if (stories.isEmpty()) {
@@ -169,9 +172,43 @@ private fun StoryItem(story: WidgetStory, theme: WidgetTheme, sizes: WidgetTextS
             storyText(context, R.layout.widget_story_title, R.id.title, story.title, theme.text, sizes.title, bold = true),
             GlanceModifier.fillMaxWidth(),
         )
-        AndroidRemoteViews(storyMeta(context, story, theme, sizes), GlanceModifier.fillMaxWidth().padding(top = 3.dp))
+        StoryMeta(story, theme, sizes)
     }
 }
+
+/**
+ * Up arrow and points (orange for a hot story), comment bubble and count, then the site. The icons
+ * are Glance images and each text its own TextView: widget text can't hold image spans.
+ */
+@Composable
+private fun StoryMeta(story: WidgetStory, theme: WidgetTheme, sizes: WidgetTextSize) {
+    val context = LocalContext.current
+    val pointsColor = if (story.isHot) HnOrange else theme.secondary
+    fun meta(text: String, color: Color) = storyText(context, R.layout.widget_story_meta, R.id.meta, text, color, sizes.meta)
+
+    Row(GlanceModifier.fillMaxWidth().padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        Image(
+            provider = ImageProvider(R.drawable.ic_meta_points),
+            contentDescription = "points",
+            colorFilter = ColorFilter.tint(ColorProvider(pointsColor)),
+            modifier = GlanceModifier.size(MetaIconSize),
+        )
+        AndroidRemoteViews(meta(story.score.toString(), pointsColor), GlanceModifier.padding(start = 3.dp))
+        Spacer(GlanceModifier.width(10.dp))
+        Image(
+            provider = ImageProvider(R.drawable.ic_meta_comments),
+            contentDescription = "comments",
+            colorFilter = ColorFilter.tint(ColorProvider(theme.secondary)),
+            modifier = GlanceModifier.size(MetaIconSize),
+        )
+        AndroidRemoteViews(meta(story.comments.toString(), theme.secondary), GlanceModifier.padding(start = 3.dp))
+        if (story.domain != null) {
+            AndroidRemoteViews(meta(story.domain, theme.secondary), GlanceModifier.defaultWeight().padding(start = 10.dp))
+        }
+    }
+}
+
+private val MetaIconSize = 11.dp
 
 /**
  * Fills in a widget TextView [layout]. [bold] thickens the text with a paint flag rather than a
@@ -192,24 +229,6 @@ private fun storyText(
     setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_SP, sizeSp.toFloat())
     if (bold) setInt(viewId, "setPaintFlags", BoldPaintFlags)
 }
-
-/** Fills in widget_story_meta.xml: points (orange for a hot story), comments and the site. */
-private fun storyMeta(context: Context, story: WidgetStory, theme: WidgetTheme, sizes: WidgetTextSize) =
-    RemoteViews(context.packageName, R.layout.widget_story_meta).apply {
-        val pointsColor = if (story.isHot) HnOrange else theme.secondary
-        fun text(viewId: Int, text: String, color: Color) {
-            setTextViewText(viewId, text)
-            setTextColor(viewId, color.toArgb())
-            setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_SP, sizes.meta.toFloat())
-        }
-        text(R.id.points, story.score.toString(), pointsColor)
-        text(R.id.comments, story.comments.toString(), theme.secondary)
-        text(R.id.domain, story.domain.orEmpty(), theme.secondary)
-        setInt(R.id.points_icon, "setColorFilter", pointsColor.toArgb())
-        setInt(R.id.comments_icon, "setColorFilter", theme.secondary.toArgb())
-        setContentDescription(R.id.points, "${story.score} points")
-        setContentDescription(R.id.comments, "${story.comments} comments")
-    }
 
 // A TextView's usual paint flags, plus fake bold.
 private const val BoldPaintFlags = Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or
