@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -330,7 +331,8 @@ private fun WidgetPreview(settings: WidgetSettings, stories: List<WidgetStory>) 
             stories.take(3).forEach { story ->
                 Column(Modifier.fillMaxWidth().padding(vertical = settings.spacing.story.dp)) {
                     Text(story.title, style = style(sizes.title, theme.text, bold = true), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    PreviewMeta(story, theme, style(sizes.meta, theme.secondary, mono = true))
+                    // The widget's meta line is Glance Text, so it uses the phone's monospace font.
+                    PreviewMeta(story, theme, style(sizes.meta, theme.secondary).copy(fontFamily = FontFamily.Monospace))
                 }
             }
             Spacer(Modifier.height(8.dp))

@@ -82,15 +82,17 @@ row flattening, HTML parsing, formatting) out of composables so it stays testabl
   with the bundled JetBrains Mono (`res/font/`, OFL licenses in `licenses/`) by `MonoText` into
   bitmaps. All of a widget's bitmaps travel in one update with a size limit (about 1 MB), so
   don't draw per-story text as images; keep new images small.
-- **Widget titles and meta lines are plain TextViews** (`widget_story_title.xml`,
-  `widget_story_meta.xml`, embedded with `AndroidRemoteViews`). On a test phone the home screen
+- **Widget titles are plain TextViews** (`widget_story_title.xml`, embedded with `AndroidRemoteViews`). On a test phone the home screen
   drew all widget TextView text in the system font, ignoring `android:fontFamily` (bundled fonts
   included), and that font has no bold, so Glance's `FontWeight.Bold` and `textStyle="bold"`
   did nothing. Titles are bolded with the `FAKE_BOLD_TEXT_FLAG` paint flag instead (`storyText`).
-  The meta layout still asks for JetBrains Mono, which applies on phones that allow it. The meta
-  line is a Glance `Row` of tinted icon images and one of these TextViews per number and the site,
-  because widget text can't hold image spans. (A single LinearLayout with ImageViews, embedded the
-  same way, took up space but drew nothing on a real phone.)
+- **The meta line is a Glance `Row` of tinted icon images and Glance `Text`** in the phone's
+  monospace font, because widget text can't hold image spans. Embedded TextViews don't work there:
+  in a Row, nothing after the first `AndroidRemoteViews` drew.
+- **Put a story's tap on a `Row`, never on its `Column`.** Glance wraps a clickable view in a box
+  and stretches it to fill that box, and a stretched Column drew only its first child (the title).
+  Glance modifiers also apply in order, so `padding(...).size(...)` shrinks an image; put a
+  `Spacer` before it instead.
 - **The refresh icon spins while the widget loads.** A widget can only animate a few built-in views;
   the spinner is an indeterminate `ProgressBar` whose drawable is the refresh icon
   (`widget_refresh_spinner.xml`, `_light` for the Light theme; their tint matches the theme's text).

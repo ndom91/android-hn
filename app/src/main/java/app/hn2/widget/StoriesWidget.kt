@@ -44,6 +44,7 @@ import androidx.glance.layout.width
 import androidx.glance.layout.height
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.Text
+import androidx.glance.text.FontFamily
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import app.hn2.R
@@ -162,29 +163,33 @@ private fun WidgetContent(prefs: Preferences) {
 @Composable
 private fun StoryItem(story: WidgetStory, theme: WidgetTheme, sizes: WidgetTextSize, spacing: WidgetSpacing) {
     val context = LocalContext.current
-    Column(
+    // The tap goes on a Row around the Column: Glance stretches a clickable view to fill a wrapper
+    // box, and a stretched Column drew only its first child (the title) on a real phone.
+    Row(
         GlanceModifier
             .fillMaxWidth()
             .padding(vertical = spacing.story.dp)
             .clickable(actionStartActivity<ItemActivity>(actionParametersOf(ItemIdKey to story.id))),
     ) {
-        AndroidRemoteViews(
-            storyText(context, R.layout.widget_story_title, R.id.title, story.title, theme.text, sizes.title, bold = true),
-            GlanceModifier.fillMaxWidth(),
-        )
-        StoryMeta(story, theme, sizes)
+        Column(GlanceModifier.defaultWeight()) {
+            AndroidRemoteViews(
+                storyText(context, R.layout.widget_story_title, R.id.title, story.title, theme.text, sizes.title, bold = true),
+                GlanceModifier.fillMaxWidth(),
+            )
+            StoryMeta(story, theme, sizes)
+        }
     }
 }
 
 /**
- * Up arrow and points (orange for a hot story), comment bubble and count, then the site. The icons
- * are Glance images and each text its own TextView: widget text can't hold image spans.
+ * Up arrow and points (orange for a hot story), comment bubble and count, then the site. Icons are
+ * tinted Glance images, since widget text can't hold image spans, and the text is Glance Text: a
+ * Row of embedded TextViews (AndroidRemoteViews) drew nothing after the first one.
  */
 @Composable
 private fun StoryMeta(story: WidgetStory, theme: WidgetTheme, sizes: WidgetTextSize) {
-    val context = LocalContext.current
     val pointsColor = if (story.isHot) HnOrange else theme.secondary
-    fun meta(text: String, color: Color) = storyText(context, R.layout.widget_story_meta, R.id.meta, text, color, sizes.meta)
+    fun style(color: Color) = TextStyle(color = ColorProvider(color), fontSize = sizes.meta.sp, fontFamily = FontFamily.Monospace)
 
     Row(GlanceModifier.fillMaxWidth().padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         Image(
@@ -193,7 +198,7 @@ private fun StoryMeta(story: WidgetStory, theme: WidgetTheme, sizes: WidgetTextS
             colorFilter = ColorFilter.tint(ColorProvider(pointsColor)),
             modifier = GlanceModifier.size(MetaIconSize),
         )
-        AndroidRemoteViews(meta(story.score.toString(), pointsColor), GlanceModifier.padding(start = 3.dp))
+        Text(story.score.toString(), style = style(pointsColor), modifier = GlanceModifier.padding(start = 3.dp))
         Spacer(GlanceModifier.width(10.dp))
         Image(
             provider = ImageProvider(R.drawable.ic_meta_comments),
@@ -201,9 +206,14 @@ private fun StoryMeta(story: WidgetStory, theme: WidgetTheme, sizes: WidgetTextS
             colorFilter = ColorFilter.tint(ColorProvider(theme.secondary)),
             modifier = GlanceModifier.size(MetaIconSize),
         )
-        AndroidRemoteViews(meta(story.comments.toString(), theme.secondary), GlanceModifier.padding(start = 3.dp))
+        Text(story.comments.toString(), style = style(theme.secondary), modifier = GlanceModifier.padding(start = 3.dp))
         if (story.domain != null) {
-            AndroidRemoteViews(meta(story.domain, theme.secondary), GlanceModifier.defaultWeight().padding(start = 10.dp))
+            Text(
+                story.domain,
+                style = style(theme.secondary),
+                maxLines = 1,
+                modifier = GlanceModifier.defaultWeight().padding(start = 10.dp),
+            )
         }
     }
 }
