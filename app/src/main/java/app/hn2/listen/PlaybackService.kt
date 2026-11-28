@@ -86,7 +86,7 @@ class PlaybackService : MediaSessionService() {
                 if (file.exists()) {
                     file.setLastModified(System.currentTimeMillis())
                 } else {
-                    runSuspendCatching { withContext(Dispatchers.IO) { engine.synthesize(chunk, file) } }.onFailure {
+                    runSuspendCatching { withContext(Dispatchers.IO) { AudioCache.write(file) { engine.synthesize(chunk, it) } } }.onFailure {
                         listen.fail(it.message ?: "Couldn't generate speech")
                         return
                     }

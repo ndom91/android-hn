@@ -39,17 +39,13 @@ class SystemSpeechEngine private constructor(private val tts: TextToSpeech) : Sp
     override suspend fun synthesize(text: String, out: File) {
         val id = UUID.randomUUID().toString()
         val done = CompletableDeferred<Unit>().also { pending[id] = it }
-        // Written under another name and renamed when complete, so a half-written file is never cached.
-        val partial = File(out.path + ".tmp")
         try {
-            if (tts.synthesizeToFile(text, Bundle(), partial, id) != TextToSpeech.SUCCESS) {
+            if (tts.synthesizeToFile(text, Bundle(), out, id) != TextToSpeech.SUCCESS) {
                 throw IOException("Text-to-speech refused the text")
             }
             done.await()
-            if (!partial.renameTo(out)) throw IOException("Couldn't save speech")
         } finally {
             pending.remove(id)
-            partial.delete()
         }
     }
 

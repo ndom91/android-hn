@@ -6,35 +6,12 @@ import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.PI
-import kotlin.math.log10
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 class SpeechAudioTest {
 
-    private val rate = 24000
-
-    private fun sine(freq: Double) = FloatArray(rate) { (0.25 * sin(2 * PI * freq * it / rate)).toFloat() }
-
-    // Skips the first 1000 samples, while the filter settles.
-    private fun rmsDb(samples: FloatArray) =
-        20 * log10(sqrt(samples.drop(1000).sumOf { it.toDouble() * it } / (samples.size - 1000)))
-
     @Test
-    fun `high shelf leaves speech frequencies and cuts the top by 6 dB`() {
-        val low = sine(500.0)
-        val high = sine(10_000.0)
-        assertEquals(0.0, rmsDb(highShelf(low, rate, 6000.0, -6.0)) - rmsDb(low), 0.3)
-        assertEquals(-6.0, rmsDb(highShelf(high, rate, 6000.0, -6.0)) - rmsDb(high), 0.5)
-    }
-
-    @Test
-    fun `softening boosts speech by 6 dB and clamps`() {
-        val low = sine(500.0)
-        assertEquals(6.0, rmsDb(softenKokoro(low, rate)) - rmsDb(low), 0.3)
-        val loud = FloatArray(10) { 0.9f }
-        assertEquals(1f, softenKokoro(loud, rate).max(), 0f)
+    fun `boost doubles Kokoro's level and clamps peaks`() {
+        assertArrayEquals(floatArrayOf(0.5f, -0.4f, 1f, -1f), boostKokoro(floatArrayOf(0.25f, -0.2f, 0.9f, -0.7f)), 0f)
     }
 
     @Test

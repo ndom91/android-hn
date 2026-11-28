@@ -1,8 +1,6 @@
 package app.hn2.ui.item
 
 import android.Manifest
-import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.webkit.WebView
@@ -47,11 +45,8 @@ import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -95,21 +90,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.hn2.account
 import app.hn2.data.Section
 import app.hn2.data.Story
-import app.hn2.listen
-import app.hn2.listen.ListenRequest
 import app.hn2.listen.MiniPlayer
-import app.hn2.listen.articleText
+import app.hn2.listen.startListening
 import app.hn2.repository
 import app.hn2.ui.account.LoginDialog
 import app.hn2.ui.account.signedInUser
 import app.hn2.ui.common.ErrorMessage
 import app.hn2.ui.common.Pill
 import app.hn2.util.domainOf
-import app.hn2.util.hnItemUrl
 import app.hn2.util.isHotScore
 import app.hn2.util.relativeTime
-import app.hn2.util.samePage
-import app.hn2.util.speechChunks
 import kotlinx.coroutines.launch
 
 private const val PAGE_COMMENTS = 0
@@ -431,54 +421,3 @@ private fun ArticlePage(webView: WebView, progress: Int) {
     }
 }
 
-/** Reads the story's text aloud, or says why it can't. */
-private suspend fun startListening(context: Context, story: Story, webView: WebView?, snackbar: SnackbarHostState) {
-    val text = articleText(story, webView)
-    if (text == null) {
-        snackbar.showSnackbar("Couldn't find any article text to read")
-        return
-    }
-    context.listen.start(ListenRequest(story.id, story.title, listOf(story.title) + speechChunks(text)))
-}
-
-/** One link the Share menu offers. Only the URL is shared, so it pastes cleanly anywhere. */
-private class ShareOption(val label: String, val url: String)
-
-/**
- * The story's article and its HN discussion, plus the page the article view is on once it has
- * moved somewhere else. Opening a link in a browser goes through the share sheet too.
- */
-private fun shareOptions(story: Story, pageUrl: String?): List<ShareOption> = buildList {
-    val articleUrl = story.url
-    if (pageUrl != null && articleUrl != null && !samePage(pageUrl, articleUrl)) {
-        add(ShareOption("This page", pageUrl))
-    }
-    if (articleUrl != null) add(ShareOption("Original article", articleUrl))
-    add(ShareOption("HN discussion", hnItemUrl(story.id)))
-}
-
-/** Shares straight away when there's only one link (text posts), and otherwise asks which. */
-@Composable
-private fun ShareButton(options: List<ShareOption>) {
-    val context = LocalContext.current
-    var showMenu by remember { mutableStateOf(false) }
-    IconButton(onClick = { if (options.size == 1) share(context, options.single()) else showMenu = true }) {
-        Icon(Icons.Rounded.Share, "Share")
-        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(option.label) },
-                    onClick = {
-                        showMenu = false
-                        share(context, option)
-                    },
-                )
-            }
-        }
-    }
-}
-
-private fun share(context: Context, option: ShareOption) {
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, option.url)
-    context.startActivity(Intent.createChooser(send, null))
-}

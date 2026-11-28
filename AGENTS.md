@@ -114,7 +114,10 @@ row flattening, HTML parsing, formatting) out of composables so it stays testabl
   into the gitignored `app/libs/` (CI runs it before building). Only `arm64-v8a` is packaged, with the
   C/C++ API libraries left out and native libraries compressed, which keeps the APK about 12 MB larger
   instead of 70. Voices (`VoiceModel`) are downloaded from sherpa-onnx's `tts-models` release by
-  `VoiceDownloadWorker` into `files/voices/`; a `.installed` file marks a finished unpack.
+  `VoiceDownloadWorker` into `files/voices/`; a `.installed` file marks a finished unpack. Kokoro is the
+  full-precision model (int8 runs about half as fast on ARM and sounds metallic) and is boosted 6 dB
+  because it's quiet. **Raise `KOKORO_AUDIO_VERSION` whenever its processing changes**: it's part of
+  the cache key, or stories already listened to replay the old sound.
 - **Use `runSuspendCatching`, not `runCatching`, in coroutines.** Plain `runCatching` reports a
   cancelled job as an error.
 - **`ItemActivity` handles its own configuration changes** so rotating doesn't reload the article.

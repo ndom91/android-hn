@@ -14,7 +14,7 @@ interface SpeechEngine : Closeable {
     /** Names the engine and voice, so cached audio from another voice isn't reused. */
     val voiceKey: String
 
-    /** Writes [text] as speech to [out]. Writes nothing to [out] if it fails. */
+    /** Writes [text] as speech to [out]. [AudioCache.write] makes sure a failed write is never cached. */
     suspend fun synthesize(text: String, out: File)
 }
 

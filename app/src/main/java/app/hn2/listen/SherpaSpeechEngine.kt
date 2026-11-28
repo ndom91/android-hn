@@ -7,7 +7,7 @@ import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
-import app.hn2.util.softenKokoro
+import app.hn2.util.boostKokoro
 import app.hn2.util.writeWav
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,21 +19,14 @@ class SherpaSpeechEngine private constructor(
     private val tts: OfflineTts,
     private val speakerId: Int,
     override val voiceKey: String,
-    /** Kokoro only: Piper has almost nothing above 8 kHz and peaks too high to boost. */
-    private val soften: Boolean = false,
+    /** Kokoro only: Piper is already loud enough and peaks too high to boost. */
+    private val boost: Boolean = false,
 ) : SpeechEngine {
 
     override suspend fun synthesize(text: String, out: File) = withContext(Dispatchers.Default) {
         val audio = tts.generate(text, speakerId, 1f)
-        val partial = File(out.path + ".tmp")
-        try {
-            if (audio.samples.isEmpty()) throw IOException("Couldn't generate speech")
-            val samples = if (soften) softenKokoro(audio.samples, audio.sampleRate) else audio.samples
-            writeWav(partial, samples, audio.sampleRate)
-            if (!partial.renameTo(out)) throw IOException("Couldn't save speech")
-        } finally {
-            partial.delete()
-        }
+        if (audio.samples.isEmpty()) throw IOException("Couldn't generate speech")
+        writeWav(out, if (boost) boostKokoro(audio.samples) else audio.samples, audio.sampleRate)
     }
 
     override fun close() = tts.release()
@@ -99,8 +92,12 @@ class SherpaSpeechEngine private constructor(
                     numThreads = threads(),
                 ),
             )
-            return SherpaSpeechEngine(OfflineTts(config = config), speaker, "${model.archive}:$speaker", soften = true)
+            return SherpaSpeechEngine(OfflineTts(config = config), speaker, "${model.archive}:$speaker:$KOKORO_AUDIO_VERSION", boost = true)
         }
+
+        // Part of Kokoro's cache key. Raise it whenever boostKokoro or other processing changes, or
+        // stories listened to before will replay the old sound from the cache.
+        private const val KOKORO_AUDIO_VERSION = 2
 
         // af_heart, Kokoro's best-rated English voice.
         private const val DEFAULT_KOKORO_SPEAKER = 3

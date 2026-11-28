@@ -72,7 +72,7 @@ fun MiniPlayer(
         ) {
             Column(contentModifier) {
                 LinearProgressIndicator(
-                    progress = { (state.index + 1).toFloat() / current.chunks.size },
+                    progress = { current.progressThrough(state.index) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -84,7 +84,7 @@ fun MiniPlayer(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            error ?: "${(state.index + 1).coerceAtMost(current.chunks.size)} of ${current.chunks.size}",
+                            error ?: "${(current.progressThrough(state.index) * 100).toInt()}% read",
                             style = MaterialTheme.typography.bodySmall,
                             color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,

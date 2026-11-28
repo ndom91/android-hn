@@ -169,11 +169,12 @@ private fun AccountHeader(user: String?, onLogIn: () -> Unit) {
 @Composable
 private fun SettingsRow(icon: ImageVector, title: String, summary: String, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(title) },
         supportingContent = { Text(summary) },
         leadingContent = { Icon(icon, null) },
         trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         modifier = Modifier.clickable(onClick = onClick),
-    )
+    ) {
+        Text(title)
+    }
 }

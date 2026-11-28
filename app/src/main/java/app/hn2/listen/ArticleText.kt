@@ -1,9 +1,13 @@
 package app.hn2.listen
 
+import android.content.Context
 import android.text.Html
 import android.webkit.WebView
+import androidx.compose.material3.SnackbarHostState
 import app.hn2.data.Story
+import app.hn2.listen
 import app.hn2.util.normalizeArticleText
+import app.hn2.util.speechChunks
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -57,4 +61,14 @@ private suspend fun readability(webView: WebView): String? {
 internal fun decodeJsString(raw: String?): String? {
     val value = raw?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() } as? JsonPrimitive
     return value?.takeIf { it.isString }?.content
+}
+
+/** Reads the story's text aloud, or says why it can't. */
+suspend fun startListening(context: Context, story: Story, webView: WebView?, snackbar: SnackbarHostState) {
+    val text = articleText(story, webView)
+    if (text == null) {
+        snackbar.showSnackbar("Couldn't find any article text to read")
+        return
+    }
+    context.listen.start(ListenRequest(story.id, story.title, listOf(story.title) + speechChunks(text)))
 }

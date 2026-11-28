@@ -3,25 +3,6 @@ package app.hn2.ui.settings
 import android.content.Context
 import android.media.MediaPlayer
 import androidx.compose.foundation.layout.Arrangement
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.work.WorkInfo
-import androidx.work.WorkManager
-import app.hn2.listen.VoiceDownloadWorker
-import app.hn2.listen.VoiceModel
-import app.hn2.listen.fallbackAfterDeleting
-import app.hn2.listen.isUsing
-import app.hn2.listen.models
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -49,12 +31,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -67,12 +52,18 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hn2.data.VoiceEngine
 import app.hn2.data.VoiceSettings
+import app.hn2.listen.VoiceModel
 import app.hn2.listen.VoiceOption
 import app.hn2.listen.createSpeechEngine
+import app.hn2.listen.fallbackAfterDeleting
+import app.hn2.listen.isUsing
+import app.hn2.listen.models
 import app.hn2.listen.voiceOptions
 import app.hn2.settings
 import app.hn2.util.runSuspendCatching
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,7 +103,6 @@ fun VoiceSettingsScreen(onBack: () -> Unit) {
                 VoiceEngine.entries.forEach { engine ->
                     val ready = engine.models.isEmpty() || engine.models.any { it in installed }
                     ListItem(
-                        headlineContent = { Text(engine.label) },
                         supportingContent = { Text(engine.description) },
                         leadingContent = { RadioButton(selected = engine == voice.engine, onClick = null) },
                         trailingContent = if (ready) null else {
@@ -124,7 +114,9 @@ fun VoiceSettingsScreen(onBack: () -> Unit) {
                             role = Role.RadioButton,
                             onClick = { settings.setVoiceEngine(engine) },
                         ),
-                    )
+                    ) {
+                        Text(engine.label)
+                    }
                 }
             }
 
@@ -206,124 +198,6 @@ private fun SettingsCard(content: @Composable () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.extraLarge) {
         Column(Modifier.padding(vertical = 4.dp)) { content() }
     }
-}
-
-/** Shown instead of the voice picker when the chosen engine has nothing downloaded yet. */
-@Composable
-private fun MissingVoiceCard(engine: VoiceEngine, downloads: Map<VoiceModel, DownloadState>) {
-    val context = LocalContext.current
-    val first = engine.models.first()
-    val downloading = engine.models.any { downloads[it] is DownloadState.Downloading }
-    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.extraLarge) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                when {
-                    downloading -> "${engine.label} is downloading. You can leave this screen; it carries on."
-                    engine.models.size > 1 -> "${engine.label} needs a voice. Download one below, or start with ${first.label.substringBefore(" ·")}."
-                    else -> "${engine.label} needs a one-time download of ${first.sizeMb} MB."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-            )
-            if (!downloading) {
-                Button(onClick = { VoiceDownloadWorker.start(context, first) }) {
-                    Icon(Icons.Rounded.Download, null, Modifier.size(18.dp))
-                    Text(
-                        if (engine.models.size > 1) "Download ${first.label.substringBefore(" ·")} (${first.sizeMb} MB)" else "Download (${first.sizeMb} MB)",
-                        Modifier.padding(start = 8.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** How much space downloaded voices take, measured from the files. */
-@Composable
-private fun StorageUsed(installed: Set<VoiceModel>) {
-    val context = LocalContext.current
-    val bytes by produceState(0L, installed) {
-        value = withContext(Dispatchers.IO) {
-            installed.sumOf { model -> model.dir(context).walkTopDown().filter { it.isFile }.sumOf { it.length() } }
-        }
-    }
-    if (installed.isNotEmpty() && bytes > 0) {
-        Text(
-            "Downloaded voices use ${bytes / 1_000_000} MB on this phone.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-    }
-}
-
-private sealed interface DownloadState {
-    data object NotDownloaded : DownloadState
-    data class Downloading(val progress: Float) : DownloadState
-    data class Failed(val message: String) : DownloadState
-    data object Installed : DownloadState
-}
-
-/** Follows [model]'s download in WorkManager. [deletions] changes after a delete, to re-check the files. */
-@Composable
-private fun rememberDownloadState(model: VoiceModel, deletions: Int): DownloadState {
-    val context = LocalContext.current
-    val work = remember(model) {
-        WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(VoiceDownloadWorker.workName(model))
-    }
-    val infos by work.collectAsStateWithLifecycle(initialValue = emptyList())
-    val info = infos.lastOrNull()
-    return remember(info, deletions) {
-        when {
-            info?.state == WorkInfo.State.RUNNING || info?.state == WorkInfo.State.ENQUEUED ->
-                DownloadState.Downloading(info.progress.getFloat(VoiceDownloadWorker.KEY_PROGRESS, 0f))
-            model.isInstalled(context) -> DownloadState.Installed
-            info?.state == WorkInfo.State.FAILED ->
-                DownloadState.Failed(info.outputData.getString(VoiceDownloadWorker.KEY_ERROR) ?: "Download failed")
-            else -> DownloadState.NotDownloaded
-        }
-    }
-}
-
-@Composable
-private fun DownloadRow(model: VoiceModel, state: DownloadState, inUse: Boolean, onDelete: () -> Unit) {
-    val context = LocalContext.current
-    ListItem(
-        headlineContent = { Text(model.label) },
-        supportingContent = {
-            when (state) {
-                DownloadState.NotDownloaded -> Text("${model.sizeMb} MB")
-                is DownloadState.Downloading -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Downloading… ${(state.progress * 100).toInt()}%")
-                    LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
-                }
-                is DownloadState.Failed -> Text(state.message, color = MaterialTheme.colorScheme.error)
-                DownloadState.Installed -> Text(
-                    if (inUse) "In use · ${model.sizeMb} MB" else "Downloaded · ${model.sizeMb} MB",
-                    color = if (inUse) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        },
-        trailingContent = {
-            when (state) {
-                DownloadState.NotDownloaded ->
-                    IconButton(onClick = { VoiceDownloadWorker.start(context, model) }) {
-                        Icon(Icons.Rounded.Download, "Download ${model.label}")
-                    }
-                is DownloadState.Failed ->
-                    IconButton(onClick = { VoiceDownloadWorker.start(context, model) }) {
-                        Icon(Icons.Rounded.Refresh, "Retry downloading ${model.label}")
-                    }
-                is DownloadState.Downloading ->
-                    IconButton(onClick = { VoiceDownloadWorker.cancel(context, model) }) {
-                        Icon(Icons.Rounded.Close, "Cancel download")
-                    }
-                DownloadState.Installed ->
-                    IconButton(onClick = onDelete) { Icon(Icons.Rounded.DeleteOutline, "Delete ${model.label}") }
-            }
-        },
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    )
 }
 
 @Composable
