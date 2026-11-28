@@ -16,7 +16,6 @@ object WidgetKeys {
     val theme = stringPreferencesKey("theme")
     val textSize = stringPreferencesKey("text_size")
     val spacing = stringPreferencesKey("spacing")
-    val orangeRanks = booleanPreferencesKey("orange_ranks")
     val stories = stringPreferencesKey("stories")
     val updatedAt = longPreferencesKey("updated_at")
     val loading = booleanPreferencesKey("loading")
@@ -42,26 +41,23 @@ fun encodeWidgetStories(stories: List<Story>): String =
 fun decodeWidgetStories(raw: String?): List<WidgetStory> =
     raw?.let { runCatching { json.decodeFromString<List<WidgetStory>>(it) }.getOrNull() }.orEmpty()
 
-/** Hacker News orange: the "HN" in the header, and rank numbers when that setting is on. */
+/** Hacker News orange: the header badge, and the points of hot stories. */
 val HnOrange = Color(0xFFFF6600)
 
-/** "01", "02", …: a story's place in the list. */
-fun rankLabel(rank: Int): String = rank.toString().padStart(2, '0')
+/** Stories with at least this many points show them, and their icon, in [HnOrange]. */
+const val HotScore = 300
 
-/** "65 pts · 25 comments · example.com" */
-fun WidgetStory.meta(): String = listOfNotNull("$score pts", "$comments comments", domain).joinToString(" · ")
+val WidgetStory.isHot: Boolean get() = score >= HotScore
 
 enum class WidgetTheme(
     val label: String,
     val background: Color,
     val text: Color,
     val secondary: Color,
-    /** Shadow the meta line, for a see-through background over any wallpaper. */
-    val metaShadow: Boolean = false,
 ) {
     DARK("Dark", Color(0xF22A2D30), Color(0xFFF2F2F2), Color(0xFFA0A4A8)),
-    // Lighter secondary than Dark: grey loses contrast fast on a see-through background.
-    TRANSPARENT("Transparent", Color(0x66000000), Color(0xFFFFFFFF), Color(0xFFF0F0F0), metaShadow = true),
+    // Dark glass; the widget draws it with drawable/widget_glass.xml for the hairline edge.
+    TRANSPARENT("Transparent", Color(0xCC24282B), Color(0xFFFFFFFF), Color(0xFFA8ADB2)),
     LIGHT("Light", Color(0xF2FFFFFF), Color(0xFF1A1A1A), Color(0xFF666666));
 
     companion object {
@@ -69,11 +65,11 @@ enum class WidgetTheme(
     }
 }
 
-/** Text sizes, in sp, for the widget's header, rank numbers, story titles and points/comments line. */
-enum class WidgetTextSize(val label: String, val header: Int, val rank: Int, val title: Int, val meta: Int) {
-    SMALL("Small", 15, 22, 13, 10),
-    MEDIUM("Medium", 16, 24, 14, 11),
-    LARGE("Large", 17, 26, 15, 12);
+/** Text sizes, in sp, for the widget's header, story titles and points/comments line. */
+enum class WidgetTextSize(val label: String, val header: Int, val title: Int, val meta: Int) {
+    SMALL("Small", 14, 14, 10),
+    MEDIUM("Medium", 15, 15, 11),
+    LARGE("Large", 16, 16, 12);
 
     companion object {
         fun fromName(name: String?): WidgetTextSize = entries.firstOrNull { it.name == name } ?: MEDIUM

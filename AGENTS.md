@@ -69,25 +69,26 @@ row flattening, HTML parsing, formatting) out of composables so it stays testabl
 ## Conventions and gotchas
 
 - **The widget's look is final.** Don't change its layout, colors or text sizes without being asked.
-  Its layout follows the designer's "D2" mockup: an "HN / TOP" header, big zero-padded rank
-  numbers (white, or HN orange with the "Rank numbers" setting), bold two-line titles and a
-  monospaced points · comments · site line, with no dividers. Themes, text sizes and spacings
+  Its layout follows the designer's "B · Glass + mono meta line" mockup: a header with an orange
+  Y badge (`ic_hn_badge`) and "/ TOP", bold two-line titles and a monospaced meta line of an up
+  arrow and points, a comment bubble and count, and the site, with no ranks or dividers. Points
+  of stories with `HotScore` or more are HN orange. The Transparent theme is dark glass with a
+  hairline edge (`drawable/widget_glass.xml`, since Glance can't draw borders). Themes, text sizes and spacings
   live in `widget/WidgetState.kt`, separate from the app theme, and the widget settings screen
   picks one of each. Its preview (`WidgetPreview`) redraws the widget in Compose, so keep the
   two in step.
 - **The widget's monospaced text is drawn as images.** Widgets can only use the phone's fonts, and
-  a custom system font can replace even `monospace`, so the header, refresh time and rank
-  numbers are drawn with the bundled JetBrains Mono (`res/font/`, OFL licenses in `licenses/`) by
-  `MonoText` into bitmaps. Ranks are alpha-only bitmaps tinted by the widget, because all of a
-  widget's bitmaps travel in one update with a size limit (about 1 MB); keep new images small.
+  a custom system font can replace even `monospace`, so the header and refresh time are drawn
+  with the bundled JetBrains Mono (`res/font/`, OFL licenses in `licenses/`) by `MonoText` into
+  bitmaps. All of a widget's bitmaps travel in one update with a size limit (about 1 MB), so
+  don't draw per-story text as images; keep new images small.
 - **Widget titles and meta lines are plain TextViews** (`widget_story_title.xml`,
   `widget_story_meta.xml`, embedded with `AndroidRemoteViews`). On a test phone the home screen
   drew all widget TextView text in the system font, ignoring `android:fontFamily` (bundled fonts
   included), and that font has no bold, so Glance's `FontWeight.Bold` and `textStyle="bold"`
   did nothing. Titles are bolded with the `FAKE_BOLD_TEXT_FLAG` paint flag instead (`storyText`).
-  The meta layout still asks for JetBrains Mono, which applies on phones that allow it.
-  The Transparent theme uses `widget_story_meta_shadow.xml`, a copy of the meta layout with a text
-  shadow, because a widget can't set one from code; change both together, and the preview's `Shadow`.
+  The meta layout still asks for JetBrains Mono, which applies on phones that allow it. Its
+  icons are ImageViews tinted from code, because widget text can't hold image spans.
 - **Widget taps and `ItemActivity` share an extra name.** The widget passes the story ID as an
   action parameter whose key is `ItemActivity.EXTRA_ITEM_ID`. Change both together.
 - **Never put the article WebView inside another scroll container.** It is `match_parent` and

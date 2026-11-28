@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Comments, before the count on the widget's meta line. Tinted by the widget. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="12dp"
+    android:height="12dp"
+    android:viewportWidth="12"
+    android:viewportHeight="12">
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.2"
+        android:strokeLineJoin="round"
+        android:pathData="M6,1.8C8.5,1.8 10.3,3.5 10.3,5.6C10.3,7.7 8.5,9.4 6,9.4C5.3,9.4 4.7,9.3 4.1,9L1.9,10.1L2.5,8C1.9,7.3 1.7,6.5 1.7,5.6C1.7,3.5 3.5,1.8 6,1.8Z" />
+</vector>

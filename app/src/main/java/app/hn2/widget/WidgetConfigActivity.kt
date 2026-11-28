@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +25,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -40,7 +40,6 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -51,12 +50,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -95,7 +91,6 @@ class WidgetConfigActivity : ComponentActivity() {
                 theme = WidgetTheme.fromName(prefs[WidgetKeys.theme]),
                 textSize = WidgetTextSize.fromName(prefs[WidgetKeys.textSize]),
                 spacing = WidgetSpacing.fromName(prefs[WidgetKeys.spacing]),
-                orangeRanks = prefs[WidgetKeys.orangeRanks] == true,
             )
             // Preview with the stories the widget is showing, or examples for a new one.
             val stories = decodeWidgetStories(prefs[WidgetKeys.stories]).ifEmpty { SampleStories }
@@ -119,7 +114,6 @@ class WidgetConfigActivity : ComponentActivity() {
                 state[WidgetKeys.theme] = settings.theme.name
                 state[WidgetKeys.textSize] = settings.textSize.name
                 state[WidgetKeys.spacing] = settings.spacing.name
-                state[WidgetKeys.orangeRanks] = settings.orangeRanks
                 if (settings.section != previous) {
                     state.remove(WidgetKeys.stories)
                     state[WidgetKeys.loading] = true
@@ -138,7 +132,6 @@ private data class WidgetSettings(
     val theme: WidgetTheme,
     val textSize: WidgetTextSize,
     val spacing: WidgetSpacing,
-    val orangeRanks: Boolean,
 )
 
 private val SampleStories = listOf(
@@ -163,8 +156,7 @@ private fun ConfigScreen(
     var theme by rememberSaveable { mutableStateOf(initial.theme) }
     var textSize by rememberSaveable { mutableStateOf(initial.textSize) }
     var spacing by rememberSaveable { mutableStateOf(initial.spacing) }
-    var orangeRanks by rememberSaveable { mutableStateOf(initial.orangeRanks) }
-    val settings = WidgetSettings(section, theme, textSize, spacing, orangeRanks)
+    val settings = WidgetSettings(section, theme, textSize, spacing)
 
     Scaffold(
         topBar = {
@@ -210,17 +202,6 @@ private fun ConfigScreen(
                         WidgetTheme.entries.forEach {
                             ThemeSwatch(it, selected = it == theme, onClick = { theme = it }, modifier = Modifier.weight(1f))
                         }
-                    }
-                }
-                Setting("Rank numbers") {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .toggleable(value = orangeRanks, role = Role.Switch, onValueChange = { orangeRanks = it }),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("In HN orange", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        Switch(checked = orangeRanks, onCheckedChange = null)
                     }
                 }
                 Setting("Text size") {
@@ -296,15 +277,12 @@ private fun ThemeSwatch(theme: WidgetTheme, selected: Boolean, onClick: () -> Un
 private fun WidgetPreview(settings: WidgetSettings, stories: List<WidgetStory>) {
     val theme = settings.theme
     val sizes = settings.textSize
-    val rankColor = if (settings.orangeRanks) HnOrange else theme.text
+    val shape = RoundedCornerShape(24.dp)
+
     // JetBrains Mono for [mono] text, as the widget's images and meta line use; titles are the
     // phone's font in bold, like the widget's.
-    // Matches the shadow in widget_story_meta_shadow.xml (pixels, like the layout's).
-    val metaShadow = if (theme.metaShadow) Shadow(Color(0xB3000000), Offset(0f, 1f), 4f) else null
-
-    fun style(size: Int, color: Color, mono: Boolean = false, bold: Boolean = false, shadow: Shadow? = null) = TextStyle(
+    fun style(size: Int, color: Color, mono: Boolean = false, bold: Boolean = false) = TextStyle(
         color = color,
-        shadow = shadow,
         fontSize = size.sp,
         lineHeight = (size * 1.3f).sp,
         fontFamily = if (mono) JetBrainsMono else null,
@@ -321,20 +299,27 @@ private fun WidgetPreview(settings: WidgetSettings, stories: List<WidgetStory>) 
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(shape)
                 .background(theme.background)
-                .padding(horizontal = 14.dp),
+                // The hairline edge of drawable/widget_glass.xml.
+                .then(if (theme == WidgetTheme.TRANSPARENT) Modifier.border(1.dp, Color(0x24FFFFFF), shape) else Modifier)
+                .padding(horizontal = 16.dp),
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(top = settings.spacing.header.dp + 6.dp, bottom = settings.spacing.header.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(Modifier.weight(1f)) {
-                    Text("HN", style = style(sizes.header, HnOrange, mono = true, bold = true))
-                    Text(" / ", style = style(sizes.header, theme.secondary, mono = true))
-                    Text(settings.section.name, style = style(sizes.header, theme.text, mono = true, bold = true))
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painterResource(R.drawable.ic_hn_badge),
+                        contentDescription = null,
+                        modifier = Modifier.size(sizes.header.dp + 5.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(" / ", style = style(sizes.header - 2, theme.secondary, mono = true))
+                    Text(settings.section.name, style = style(sizes.header - 2, theme.text, mono = true))
                 }
-                Text("12:34", style = style(sizes.header - 3, theme.secondary, mono = true))
+                Text("12:34", style = style(sizes.header - 2, theme.secondary, mono = true))
                 Icon(
                     painterResource(R.drawable.ic_refresh),
                     contentDescription = null,
@@ -342,27 +327,32 @@ private fun WidgetPreview(settings: WidgetSettings, stories: List<WidgetStory>) 
                     modifier = Modifier.size(36.dp).padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
                 )
             }
-            stories.take(3).forEachIndexed { index, story ->
-                Row(Modifier.fillMaxWidth().padding(vertical = settings.spacing.story.dp)) {
-                    Text(
-                        rankLabel(index + 1),
-                        style = style(sizes.rank, rankColor, mono = true),
-                        // JetBrains Mono digits are 0.6em wide; the widget measures "00" the same way.
-                        modifier = Modifier.width((sizes.rank * 1.2f + 10).dp),
-                    )
-                    Column(Modifier.weight(1f)) {
-                        Text(story.title, style = style(sizes.title, theme.text, bold = true), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            story.meta(),
-                            style = style(sizes.meta, theme.secondary, mono = true, shadow = metaShadow),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
+            stories.take(3).forEach { story ->
+                Column(Modifier.fillMaxWidth().padding(vertical = settings.spacing.story.dp)) {
+                    Text(story.title, style = style(sizes.title, theme.text, bold = true), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    PreviewMeta(story, theme, style(sizes.meta, theme.secondary, mono = true))
                 }
             }
             Spacer(Modifier.height(8.dp))
         }
+    }
+}
+
+/** The preview's copy of widget_story_meta.xml. */
+@Composable
+private fun PreviewMeta(story: WidgetStory, theme: WidgetTheme, style: TextStyle) {
+    val pointsColor = if (story.isHot) HnOrange else theme.secondary
+    Row(Modifier.fillMaxWidth().padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(R.drawable.ic_meta_points), null, Modifier.size(11.dp), tint = pointsColor)
+        Text(story.score.toString(), style = style.copy(color = pointsColor), modifier = Modifier.padding(start = 3.dp))
+        Icon(painterResource(R.drawable.ic_meta_comments), null, Modifier.padding(start = 10.dp).size(11.dp), tint = theme.secondary)
+        Text(story.comments.toString(), style = style, modifier = Modifier.padding(start = 3.dp))
+        Text(
+            story.domain.orEmpty(),
+            style = style,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(start = 10.dp),
+        )
     }
 }

@@ -29,18 +29,14 @@ class MonoImage(val bitmap: Bitmap, val widthDp: Float, val heightDp: Float)
 /**
  * Draws text in JetBrains Mono into bitmaps for the widget. Widgets can only use the phone's own
  * fonts, and a custom system font can replace even "monospace", so the design's monospaced header
- * and rank numbers are shown as images to look the same on every phone.
+ * and refresh time are shown as images to look the same on every phone.
  */
 class MonoText(context: Context) {
     private val regular = ResourcesCompat.getFont(context, R.font.jetbrains_mono_regular)
     private val bold = ResourcesCompat.getFont(context, R.font.jetbrains_mono_bold)
     private val metrics = context.resources.displayMetrics
 
-    /**
-     * [mask] draws an alpha-only bitmap, a quarter of the size, for single-color text the widget
-     * tints (the rank numbers). A widget's images all travel in one update, so this keeps it small.
-     */
-    fun draw(runs: List<MonoRun>, sizeSp: Int, mask: Boolean = false): MonoImage {
+    fun draw(runs: List<MonoRun>, sizeSp: Int): MonoImage {
         val px = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sizeSp.toFloat(), metrics)
         val paints = runs.map { run ->
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -52,11 +48,7 @@ class MonoText(context: Context) {
         val font = paints.first().fontMetrics
         val width = ceil(paints.zip(runs).sumOf { (paint, run) -> paint.measureText(run.text).toDouble() }).toInt()
         val height = ceil(font.descent - font.ascent).toInt()
-        val bitmap = Bitmap.createBitmap(
-            width.coerceAtLeast(1),
-            height.coerceAtLeast(1),
-            if (mask) Bitmap.Config.ALPHA_8 else Bitmap.Config.ARGB_8888,
-        )
+        val bitmap = Bitmap.createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         var x = 0f
         runs.zip(paints).forEach { (run, paint) ->

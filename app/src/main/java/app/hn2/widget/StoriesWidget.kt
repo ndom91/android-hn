@@ -27,7 +27,7 @@ import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
-import androidx.glance.appwidget.lazy.itemsIndexed
+import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.currentState
@@ -39,7 +39,9 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
+import androidx.glance.layout.Spacer
 import androidx.glance.layout.width
+import androidx.glance.layout.height
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -69,7 +71,6 @@ private fun WidgetContent(prefs: Preferences) {
     val theme = WidgetTheme.fromName(prefs[WidgetKeys.theme])
     val sizes = WidgetTextSize.fromName(prefs[WidgetKeys.textSize])
     val spacing = WidgetSpacing.fromName(prefs[WidgetKeys.spacing])
-    val rankColor = if (prefs[WidgetKeys.orangeRanks] == true) HnOrange else theme.text
     val stories = decodeWidgetStories(prefs[WidgetKeys.stories])
     val loading = prefs[WidgetKeys.loading] == true
     val error = prefs[WidgetKeys.error]
@@ -79,31 +80,37 @@ private fun WidgetContent(prefs: Preferences) {
     Column(
         GlanceModifier
             .fillMaxSize()
-            .cornerRadius(20.dp)
-            .background(theme.background)
-            .padding(horizontal = 14.dp),
+            .cornerRadius(24.dp)
+            .then(
+                if (theme == WidgetTheme.TRANSPARENT) GlanceModifier.background(ImageProvider(R.drawable.widget_glass))
+                else GlanceModifier.background(theme.background),
+            )
+            .padding(horizontal = 16.dp),
     ) {
-        // "HN / TOP": which list this widget shows. Tapping it opens that list in the app.
+        // "[Y] / TOP": which list this widget shows. Tapping it opens that list in the app.
         Row(
             GlanceModifier.fillMaxWidth().padding(top = spacing.header.dp + 6.dp, bottom = spacing.header.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val header = mono.draw(
-                listOf(
-                    MonoRun("HN", HnOrange, bold = true),
-                    MonoRun(" / ", theme.secondary),
-                    MonoRun(section.name, theme.text, bold = true),
-                ),
-                sizes.header,
+                listOf(MonoRun(" / ", theme.secondary), MonoRun(section.name, theme.text)),
+                sizes.header - 2,
             )
-            Box(
+            Row(
                 GlanceModifier
                     .defaultWeight()
                     .clickable(actionStartActivity(MainActivity.intent(context, section))),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Image(
+                    provider = ImageProvider(R.drawable.ic_hn_badge),
+                    contentDescription = "Hacker News",
+                    modifier = GlanceModifier.size(sizes.header.dp + 5.dp),
+                )
+                Spacer(GlanceModifier.width(4.dp))
+                Image(
                     provider = ImageProvider(header.bitmap),
-                    contentDescription = "Hacker News, ${section.title}",
+                    contentDescription = section.title,
                     modifier = GlanceModifier.size(header.widthDp.dp, header.heightDp.dp),
                 )
             }
@@ -114,7 +121,7 @@ private fun WidgetContent(prefs: Preferences) {
                 else -> ""
             }
             if (status.isNotEmpty()) {
-                val time = mono.draw(listOf(MonoRun(status, theme.secondary)), sizes.header - 3)
+                val time = mono.draw(listOf(MonoRun(status, theme.secondary)), sizes.header - 2)
                 Image(
                     provider = ImageProvider(time.bitmap),
                     contentDescription = status,
@@ -140,61 +147,29 @@ private fun WidgetContent(prefs: Preferences) {
                 )
             }
         } else {
-            // Every rank is as wide as "00", so the titles all start at the same place.
-            val rankWidth = mono.draw(listOf(MonoRun("00", theme.text)), sizes.rank).widthDp + 10
             LazyColumn {
-                itemsIndexed(stories, itemId = { _, story -> story.id }) { index, story ->
-                    val rank = mono.draw(listOf(MonoRun(rankLabel(index + 1), Color.White)), sizes.rank, mask = true)
-                    StoryItem(rank, rankWidth, story, theme, sizes, spacing, rankColor)
-                }
+                items(stories, itemId = { it.id }) { story -> StoryItem(story, theme, sizes, spacing) }
+                item { Spacer(GlanceModifier.height(8.dp)) }
             }
         }
     }
 }
 
-/** One story: a big rank number, then the title and a points · comments · site line. */
+/** One story: a bold two-line title over a points, comments and site line. */
 @Composable
-private fun StoryItem(
-    rank: MonoImage,
-    rankWidth: Float,
-    story: WidgetStory,
-    theme: WidgetTheme,
-    sizes: WidgetTextSize,
-    spacing: WidgetSpacing,
-    rankColor: Color,
-) {
-    Row(
+private fun StoryItem(story: WidgetStory, theme: WidgetTheme, sizes: WidgetTextSize, spacing: WidgetSpacing) {
+    val context = LocalContext.current
+    Column(
         GlanceModifier
             .fillMaxWidth()
             .padding(vertical = spacing.story.dp)
             .clickable(actionStartActivity<ItemActivity>(actionParametersOf(ItemIdKey to story.id))),
     ) {
-        Box(GlanceModifier.width(rankWidth.dp)) {
-            Image(
-                provider = ImageProvider(rank.bitmap),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(ColorProvider(rankColor)),
-                modifier = GlanceModifier.size(rank.widthDp.dp, rank.heightDp.dp),
-            )
-        }
-        Column(GlanceModifier.defaultWeight()) {
-            val context = LocalContext.current
-            AndroidRemoteViews(
-                storyText(context, R.layout.widget_story_title, R.id.title, story.title, theme.text, sizes.title, bold = true),
-                GlanceModifier.fillMaxWidth(),
-            )
-            AndroidRemoteViews(
-                storyText(
-                    context,
-                    if (theme.metaShadow) R.layout.widget_story_meta_shadow else R.layout.widget_story_meta,
-                    R.id.meta,
-                    story.meta(),
-                    theme.secondary,
-                    sizes.meta,
-                ),
-                GlanceModifier.fillMaxWidth().padding(top = 2.dp),
-            )
-        }
+        AndroidRemoteViews(
+            storyText(context, R.layout.widget_story_title, R.id.title, story.title, theme.text, sizes.title, bold = true),
+            GlanceModifier.fillMaxWidth(),
+        )
+        AndroidRemoteViews(storyMeta(context, story, theme, sizes), GlanceModifier.fillMaxWidth().padding(top = 3.dp))
     }
 }
 
@@ -217,6 +192,24 @@ private fun storyText(
     setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_SP, sizeSp.toFloat())
     if (bold) setInt(viewId, "setPaintFlags", BoldPaintFlags)
 }
+
+/** Fills in widget_story_meta.xml: points (orange for a hot story), comments and the site. */
+private fun storyMeta(context: Context, story: WidgetStory, theme: WidgetTheme, sizes: WidgetTextSize) =
+    RemoteViews(context.packageName, R.layout.widget_story_meta).apply {
+        val pointsColor = if (story.isHot) HnOrange else theme.secondary
+        fun text(viewId: Int, text: String, color: Color) {
+            setTextViewText(viewId, text)
+            setTextColor(viewId, color.toArgb())
+            setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_SP, sizes.meta.toFloat())
+        }
+        text(R.id.points, story.score.toString(), pointsColor)
+        text(R.id.comments, story.comments.toString(), theme.secondary)
+        text(R.id.domain, story.domain.orEmpty(), theme.secondary)
+        setInt(R.id.points_icon, "setColorFilter", pointsColor.toArgb())
+        setInt(R.id.comments_icon, "setColorFilter", theme.secondary.toArgb())
+        setContentDescription(R.id.points, "${story.score} points")
+        setContentDescription(R.id.comments, "${story.comments} comments")
+    }
 
 // A TextView's usual paint flags, plus fake bold.
 private const val BoldPaintFlags = Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or
