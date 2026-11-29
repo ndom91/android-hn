@@ -1,0 +1,1 @@
+Fixes 0.2.0 crashing on launch and the widget never loading.
