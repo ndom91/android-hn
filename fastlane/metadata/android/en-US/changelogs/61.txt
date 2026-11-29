@@ -1,0 +1,1 @@
+First release-signed build. If you installed an earlier debug build, uninstall it once before installing this one; you'll need to log in to HN again and re-add the widget.
