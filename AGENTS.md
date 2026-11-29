@@ -177,6 +177,10 @@ GitHub's `/releases/latest` skips pre-releases.
 - **Keep `fastlane/metadata/android/en-US/` in sync with the README.** It's the F-Droid listing:
   title, short and full description (from the README intro, features and privacy sections), icon
   (rendered from `docs/icon.svg`) and screenshots (copies of `docs/screenshots/`).
+- **Crop the top 100 px off new phone screenshots** before adding them to `docs/screenshots/`
+  (`magick in.jpg -crop 909x1900+0+100 +repage -quality 90 out.jpg` for a 909×2000 one). The
+  phone hides the status bar in screenshots but leaves its empty space. Copy the result over the
+  matching `fastlane/.../phoneScreenshots/` file too.
 - **`assembleRelease` works without any signing secrets.** It then builds unsigned APKs
   (`app-fdroid-release-unsigned.apk` is what F-Droid builds and signs with its own key). The release
   key is used only when all four values are set, as env vars or in `local.properties`:
