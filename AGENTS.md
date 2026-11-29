@@ -23,10 +23,23 @@ You need JDK 17 and the Android SDK with platform 37.1 (AGP downloads it if it's
 
 ```sh
 ./scripts/fetch-sherpa.sh        # once: downloads the sherpa-onnx library into app/libs/ (not in git)
-./gradlew assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest      # unit tests
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleFullDebug      # app/build/outputs/apk/full/debug/app-full-debug.apk
+./gradlew testFullDebugUnitTest testFdroidDebugUnitTest   # unit tests, both flavors
+adb install -r app/build/outputs/apk/full/debug/app-full-debug.apk
 ```
+
+### Build flavors
+
+- **`full`** (the default) is the complete app, published on GitHub as `hn2.apk`.
+- **`fdroid`** leaves out sherpa-onnx, so it has no Piper or Kokoro voices, only the phone's system
+  text-to-speech. sherpa-onnx ships prebuilt native libraries that F-Droid can't build from source.
+  This is the build F-Droid makes (`assembleFdroidRelease`), and it builds without
+  `fetch-sherpa.sh`. It's also on GitHub releases as `hn2-fdroid.apk`.
+
+Code that uses sherpa-onnx or downloads voices lives in `app/src/full/` (`SherpaSpeechEngine`,
+`VoiceDownloadWorker`). `app/src/fdroid/` has stand-ins with the same names so shared code
+compiles. Shared code checks `BuildConfig.NEURAL_VOICES` to hide the voice engine choice and
+downloads. Don't import `com.k2fsa` or `org.apache.commons.compress` outside `app/src/full/`.
 
 ## Project layout
 
@@ -142,9 +155,9 @@ artifact.
 
 A push to `main` is a release when `versionName` in `app/build.gradle.kts` has no `v<versionName>`
 tag yet. Pushes that only change docs (`*.md`, `docs/`, `fastlane/`) don't build at all. CI builds
-the release APK, signs it with the release key and publishes a GitHub release `v<versionName>`,
-marked as the repo's latest, with `hn2.apk` (the release build) and `hn2-debug.apk` (a debug build,
-labeled as such). The newest release build is always at:
+both flavors' release APKs, signs them with the release key and publishes a GitHub release
+`v<versionName>`, marked as the repo's latest, with `hn2.apk` (full), `hn2-fdroid.apk` (fdroid)
+and `hn2-debug.apk` (a full debug build, labeled as such). The newest release build is always at:
 
 https://github.com/ndom91/android-hn/releases/latest/download/hn2.apk
 
@@ -162,8 +175,8 @@ GitHub's `/releases/latest` skips pre-releases.
 - **Keep `fastlane/metadata/android/en-US/` in sync with the README.** It's the F-Droid listing:
   title, short and full description (from the README intro, features and privacy sections), icon
   (rendered from `docs/icon.svg`) and screenshots (copies of `docs/screenshots/`).
-- **`assembleRelease` works without any signing secrets.** It then builds an unsigned
-  `app-release-unsigned.apk`, which is what F-Droid builds and signs with its own key. The release
+- **`assembleRelease` works without any signing secrets.** It then builds unsigned APKs
+  (`app-fdroid-release-unsigned.apk` is what F-Droid builds and signs with its own key). The release
   key is used only when all four values are set, as env vars or in `local.properties`:
 
   | Env var | `local.properties` | GitHub secret |
@@ -189,5 +202,5 @@ GitHub's `/releases/latest` skips pre-releases.
 ## Workflow
 
 - Commit straight to `main`; there's no PR process for this repo.
-- Run `./gradlew assembleDebug testDebugUnitTest` before pushing.
+- Run `./gradlew assembleDebug testFullDebugUnitTest testFdroidDebugUnitTest` before pushing.
 - There's no instrumented or screenshot test suite yet. UI changes need checking on a device.

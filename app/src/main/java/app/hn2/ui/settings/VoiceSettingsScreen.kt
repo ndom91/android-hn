@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.hn2.BuildConfig
 import app.hn2.data.VoiceEngine
 import app.hn2.data.VoiceSettings
 import app.hn2.listen.VoiceModel
@@ -98,26 +99,37 @@ fun VoiceSettingsScreen(onBack: () -> Unit) {
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SectionLabel("Engine")
-            SettingsCard {
-                VoiceEngine.entries.forEach { engine ->
-                    val ready = engine.models.isEmpty() || engine.models.any { it in installed }
-                    ListItem(
-                        supportingContent = { Text(engine.description) },
-                        leadingContent = { RadioButton(selected = engine == voice.engine, onClick = null) },
-                        trailingContent = if (ready) null else {
-                            { Text("Not downloaded", style = MaterialTheme.typography.labelMedium) }
-                        },
-                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                        modifier = Modifier.selectable(
-                            selected = engine == voice.engine,
-                            role = Role.RadioButton,
-                            onClick = { settings.setVoiceEngine(engine) },
-                        ),
-                    ) {
-                        Text(engine.label)
+            // The fdroid build has only the system engine, so there's nothing to choose or download.
+            if (BuildConfig.NEURAL_VOICES) {
+                SectionLabel("Engine")
+                SettingsCard {
+                    VoiceEngine.entries.forEach { engine ->
+                        val ready = engine.models.isEmpty() || engine.models.any { it in installed }
+                        ListItem(
+                            supportingContent = { Text(engine.description) },
+                            leadingContent = { RadioButton(selected = engine == voice.engine, onClick = null) },
+                            trailingContent = if (ready) null else {
+                                { Text("Not downloaded", style = MaterialTheme.typography.labelMedium) }
+                            },
+                            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                            modifier = Modifier.selectable(
+                                selected = engine == voice.engine,
+                                role = Role.RadioButton,
+                                onClick = { settings.setVoiceEngine(engine) },
+                            ),
+                        ) {
+                            Text(engine.label)
+                        }
                     }
                 }
+            } else {
+                Text(
+                    "For natural voices that run on your phone, install a text-to-speech app such as " +
+                        "SherpaTTS and choose it in Android's text-to-speech settings.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                )
             }
 
             SectionLabel("Voice")
@@ -133,26 +145,28 @@ fun VoiceSettingsScreen(onBack: () -> Unit) {
                 PreviewButton(voice)
             }
 
-            SectionLabel("Downloads")
-            SettingsCard {
-                listOf(VoiceEngine.PIPER, VoiceEngine.KOKORO).forEach { engine ->
-                    Text(
-                        engine.label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 16.dp, top = 12.dp),
-                    )
-                    engine.models.forEach { model ->
-                        DownloadRow(
-                            model = model,
-                            state = downloads.getValue(model),
-                            inUse = voice.isUsing(model, installed),
-                            onDelete = { confirmDelete = model },
+            if (BuildConfig.NEURAL_VOICES) {
+                SectionLabel("Downloads")
+                SettingsCard {
+                    listOf(VoiceEngine.PIPER, VoiceEngine.KOKORO).forEach { engine ->
+                        Text(
+                            engine.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 16.dp, top = 12.dp),
                         )
+                        engine.models.forEach { model ->
+                            DownloadRow(
+                                model = model,
+                                state = downloads.getValue(model),
+                                inUse = voice.isUsing(model, installed),
+                                onDelete = { confirmDelete = model },
+                            )
+                        }
                     }
                 }
+                StorageUsed(installed)
             }
-            StorageUsed(installed)
         }
     }
 

@@ -1,0 +1,1 @@
+Adds hn2-fdroid.apk to releases: the same app without the downloadable Piper and Kokoro voices, matching the upcoming F-Droid build.

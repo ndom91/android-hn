@@ -35,15 +35,29 @@ android {
         targetSdk = 35
         // Static literals: F-Droid reads them from source at each tag. Raise both for a release
         // (versionCode by at least 1); CI releases whenever versionName has no v<versionName> tag yet.
-        versionCode = 62
-        versionName = "0.2.1"
+        versionCode = 63
+        versionName = "0.2.2"
         // Shown in Settings. Read from git rather than CI env so every builder (CI, F-Droid, local)
         // embeds the same value for the same commit, which reproducible builds need.
         buildConfigField("String", "GIT_COMMIT", "\"$gitCommit\"")
+    }
 
-        // sherpa-onnx's native voices are only shipped for 64-bit ARM: every recent phone, and
-        // emulators on Apple Silicon. Other ABIs would add about 30 MB each.
-        ndk { abiFilters += "arm64-v8a" }
+    // full: everything, including the Piper and Kokoro voices on sherpa-onnx (GitHub releases).
+    // fdroid: no sherpa-onnx, whose prebuilt native libraries F-Droid can't build; system voices only.
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("full") {
+            dimension = "distribution"
+            isDefault = true
+            buildConfigField("Boolean", "NEURAL_VOICES", "true")
+            // sherpa-onnx's native voices are only shipped for 64-bit ARM: every recent phone, and
+            // emulators on Apple Silicon. Other ABIs would add about 30 MB each.
+            ndk { abiFilters += "arm64-v8a" }
+        }
+        create("fdroid") {
+            dimension = "distribution"
+            buildConfigField("Boolean", "NEURAL_VOICES", "false")
+        }
     }
 
     packaging {
@@ -120,8 +134,8 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
     // Fetched by scripts/fetch-sherpa.sh, not kept in git.
-    implementation(files("libs/sherpa-onnx-1.13.8.aar"))
-    implementation(libs.commons.compress)
+    "fullImplementation"(files("libs/sherpa-onnx-1.13.8.aar"))
+    "fullImplementation"(libs.commons.compress)
 
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)

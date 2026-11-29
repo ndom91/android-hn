@@ -1,6 +1,7 @@
 package app.hn2.data
 
 import android.content.SharedPreferences
+import app.hn2.BuildConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,7 +40,9 @@ class AppSettings(private val prefs: SharedPreferences) {
     }
 
     private fun loadVoice() = VoiceSettings(
-        engine = VoiceEngine.fromName(prefs.getString(KEY_ENGINE, null)),
+        // An fdroid build installed over a full one may find Piper or Kokoro saved; it has neither.
+        engine = VoiceEngine.fromName(prefs.getString(KEY_ENGINE, null))
+            .takeIf { BuildConfig.NEURAL_VOICES || it == VoiceEngine.SYSTEM } ?: VoiceEngine.SYSTEM,
         voices = VoiceEngine.entries.mapNotNull { engine ->
             prefs.getString(KEY_VOICE + engine.name, null)?.let { engine to it }
         }.toMap(),
