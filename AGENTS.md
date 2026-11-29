@@ -182,8 +182,8 @@ GitHub's `/releases/latest` skips pre-releases.
   match the expected SHA-256.
 - **Keep builds reproducible.** Nothing may embed timestamps, machine paths or CI-only values: the
   commit shown in Settings comes from `git rev-parse`, not from CI env vars.
-- **R8 runs on release builds.** sherpa-onnx needs the keep rule in `app/proguard-rules.pro`
-  (its native code finds its classes by name). Check a release build on a device after adding
+- **R8 runs on release builds.** sherpa-onnx and Room (WorkManager's database) need the keep rules in `app/proguard-rules.pro`
+  (both find classes by name). Check a release build on a device after adding
   libraries that use reflection or JNI.
 
 ## Workflow
