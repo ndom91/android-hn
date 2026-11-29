@@ -140,24 +140,51 @@ row flattening, HTML parsing, formatting) out of composables so it stays testabl
 requests and by hand. It builds the debug APK, runs the unit tests and uploads the APK as a workflow
 artifact.
 
-Every push to `main` that changes more than docs (`*.md`, `docs/`) is also a release. CI takes the newest `vX.Y.Z` tag, bumps the patch number
-(0.1.0, 0.1.1, ...), writes that into `versionName` in `app/build.gradle.kts`, builds, and publishes
-a GitHub release `vX.Y.Z` titled "vX.Y.Z" with the APK as `hn2-debug.apk`, marked as the repo's
-latest release. It then commits the new `versionName` back to `main` as "Release X.Y.Z [skip ci]",
-so pull before pushing. The newest build is always at:
+A push to `main` is a release when `versionName` in `app/build.gradle.kts` has no `v<versionName>`
+tag yet. Pushes that only change docs (`*.md`, `docs/`, `fastlane/`) don't build at all. CI builds
+the release APK, signs it with the release key and publishes a GitHub release `v<versionName>`,
+marked as the repo's latest, with `hn2.apk` (the release build) and `hn2-debug.apk` (a debug build,
+labeled as such). The newest release build is always at:
 
-https://github.com/ndom91/android-hn/releases/latest/download/hn2-debug.apk
+https://github.com/ndom91/android-hn/releases/latest/download/hn2.apk
 
 The README links there, so keep the asset name. Releases must be full releases, not pre-releases:
-GitHub's `/releases/latest` skips pre-releases. To start a new minor or major version, set
-`versionName` to it (e.g. `0.2.0`) and push; CI releases a `versionName` above the newest tag as is.
+GitHub's `/releases/latest` skips pre-releases.
 
-- `versionCode` is the workflow run number (`VERSION_CODE`), so every build installs as an update.
-  Local builds use 1.
-- **Every build must be signed with the same key**, or Android refuses to install it over an
-  existing copy. CI restores a fixed debug keystore from the `DEBUG_KEYSTORE_BASE64` secret and
-  passes it to Gradle through `HN2_DEBUG_KEYSTORE`. A CI step fails the run if the APK's signing
-  certificate doesn't match the expected SHA-256.
+**To cut a release**, in one commit:
+
+1. Raise `versionName` (tags are `v<versionName>`).
+2. Raise `versionCode` by at least 1.
+3. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (500 characters max).
+
+- **`versionCode` and `versionName` are static literals.** F-Droid's update checker reads them from
+  source at each tag, so CI must never compute or rewrite them.
+- **Keep `fastlane/metadata/android/en-US/` in sync with the README.** It's the F-Droid listing:
+  title, short and full description (from the README intro, features and privacy sections), icon
+  (rendered from `docs/icon.svg`) and screenshots (copies of `docs/screenshots/`).
+- **`assembleRelease` works without any signing secrets.** It then builds an unsigned
+  `app-release-unsigned.apk`, which is what F-Droid builds and signs with its own key. The release
+  key is used only when all four values are set, as env vars or in `local.properties`:
+
+  | Env var | `local.properties` | GitHub secret |
+  |---|---|---|
+  | `HN2_RELEASE_KEYSTORE` (path) | `hn2.release.storeFile` | `RELEASE_KEYSTORE_BASE64` (base64 of the keystore) |
+  | `HN2_RELEASE_STORE_PASSWORD` | `hn2.release.storePassword` | `RELEASE_STORE_PASSWORD` |
+  | `HN2_RELEASE_KEY_ALIAS` | `hn2.release.keyAlias` | `RELEASE_KEY_ALIAS` |
+  | `HN2_RELEASE_KEY_PASSWORD` | `hn2.release.keyPassword` | `RELEASE_KEY_PASSWORD` |
+
+  Never commit a keystore or its passwords. The release step fails if a secret is missing rather
+  than publish an unsigned APK.
+- **Debug builds are `app.hn2.debug`**, labeled "hn2 debug" (`app/src/debug/res`), so they install
+  next to the release build. CI signs them with a fixed debug keystore from the
+  `DEBUG_KEYSTORE_BASE64` secret, passed to Gradle through `HN2_DEBUG_KEYSTORE`, so each debug build
+  installs over the last. A CI step fails the run if the debug APK's signing certificate doesn't
+  match the expected SHA-256.
+- **Keep builds reproducible.** Nothing may embed timestamps, machine paths or CI-only values: the
+  commit shown in Settings comes from `git rev-parse`, not from CI env vars.
+- **R8 runs on release builds.** sherpa-onnx needs the keep rule in `app/proguard-rules.pro`
+  (its native code finds its classes by name). Check a release build on a device after adding
+  libraries that use reflection or JNI.
 
 ## Workflow
 

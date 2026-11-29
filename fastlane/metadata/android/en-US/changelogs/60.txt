@@ -1,0 +1,1 @@
+Release-signed builds and preparation for F-Droid: release APKs are no longer debuggable, and debug builds install separately as "hn2 debug".

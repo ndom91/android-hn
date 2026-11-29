@@ -1,8 +1,26 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
+
+// Release signing from env vars (CI) or local.properties; see AGENTS.md.
+val localProps = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+val releaseSigning = mapOf(
+    "storeFile" to "HN2_RELEASE_KEYSTORE",
+    "storePassword" to "HN2_RELEASE_STORE_PASSWORD",
+    "keyAlias" to "HN2_RELEASE_KEY_ALIAS",
+    "keyPassword" to "HN2_RELEASE_KEY_PASSWORD",
+).mapValues { (key, env) -> System.getenv(env) ?: localProps.getProperty("hn2.release.$key") }
+
+val gitCommit: String = providers.exec {
+    commandLine("git", "rev-parse", "--short=7", "HEAD")
+    isIgnoreExitValue = true
+}.standardOutput.asText.get().trim().ifEmpty { "dev" }
 
 android {
     namespace = "app.hn2"
@@ -15,12 +33,13 @@ android {
         applicationId = "app.hn2"
         minSdk = 26
         targetSdk = 35
-        // CI passes its run number so every build is a newer version.
-        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
-        // The latest released version. CI bumps the patch for each release; raise it here for a new minor.
-        // The commit CI built from, shown in Settings; local builds say "dev".
-        buildConfigField("String", "GIT_COMMIT", "\"${System.getenv("GITHUB_SHA")?.take(7) ?: "dev"}\"")
+        // Static literals: F-Droid reads them from source at each tag. Raise both for a release
+        // (versionCode by at least 1); CI releases whenever versionName has no v<versionName> tag yet.
+        versionCode = 60
         versionName = "0.1.46"
+        // Shown in Settings. Read from git rather than CI env so every builder (CI, F-Droid, local)
+        // embeds the same value for the same commit, which reproducible builds need.
+        buildConfigField("String", "GIT_COMMIT", "\"$gitCommit\"")
 
         // sherpa-onnx's native voices are only shipped for 64-bit ARM: every recent phone, and
         // emulators on Apple Silicon. Other ABIs would add about 30 MB each.
@@ -41,10 +60,25 @@ android {
             // CI signs every build with the same key so new APKs install over old ones.
             System.getenv("HN2_DEBUG_KEYSTORE")?.let { storeFile = file(it) }
         }
+        // Only when every value is set; otherwise assembleRelease builds an unsigned APK
+        // (F-Droid signs with its own key).
+        if (releaseSigning.values.all { !it.isNullOrBlank() }) {
+            create("release") {
+                storeFile = file(releaseSigning.getValue("storeFile")!!)
+                storePassword = releaseSigning["storePassword"]
+                keyAlias = releaseSigning["keyAlias"]
+                keyPassword = releaseSigning["keyPassword"]
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            // Installs next to the release build; its label comes from src/debug/res.
+            applicationIdSuffix = ".debug"
+        }
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

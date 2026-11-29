@@ -1,6 +1,6 @@
 <h3><img src="docs/icon.svg" width="48" align="absmiddle" alt="hn2">&nbsp; A fast, modern Hacker News reader for Android</h3>
 
-<a href="https://github.com/ndom91/android-hn/releases/latest/download/hn2-debug.apk"><img src="https://img.shields.io/badge/Download-APK-000000?style=for-the-badge&labelColor=000000&color=000000&logo=android&logoColor=white" alt="Download APK"></a>
+<a href="https://github.com/ndom91/android-hn/releases/latest/download/hn2.apk"><img src="https://img.shields.io/badge/Download-APK-000000?style=for-the-badge&labelColor=000000&color=000000&logo=android&logoColor=white" alt="Download APK"></a>
 <a href="https://github.com/ndom91/android-hn/releases/latest"><img src="https://img.shields.io/github/v/release/ndom91/android-hn?style=for-the-badge&labelColor=000000&color=000000&label=Release&logo=github&logoColor=white" alt="Latest release"></a>
 <a href="https://github.com/ndom91/android-hn/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/ndom91/android-hn/android.yml?branch=main&style=for-the-badge&labelColor=000000&color=000000&label=Build&logo=githubactions&logoColor=white" alt="Build status"></a>
 
@@ -28,12 +28,16 @@ apps, hn2 uses the color palette Android generates from your wallpaper (Android 
 
 ## Get started
 
-1. On your Android phone, tap **[Download APK](https://github.com/ndom91/android-hn/releases/latest/download/hn2-debug.apk)**.
+1. On your Android phone, tap **[Download APK](https://github.com/ndom91/android-hn/releases/latest/download/hn2.apk)**.
 2. Open the downloaded file. The first time, Android asks you to allow installs from your browser.
 3. Long-press your home screen, choose **Widgets** and add **HN stories**.
 
-hn2 needs Android 8.0 or newer. A new build is published with every change; download it again the
-same way and it updates in place.
+hn2 needs Android 8.0 or newer. To update, download it again the same way; it installs over the
+old version.
+
+**Upgrading from a debug build (hn2 0.1.46 or older):** earlier downloads were debug builds,
+signed with a different key, so Android won't update them to the release build. Uninstall hn2
+once, then install the new APK. You'll need to log in to HN again and re-add the widget.
 
 ## Features
 
@@ -62,6 +66,12 @@ When you log in, your username and password go only to news.ycombinator.com, the
 in on the website. hn2 doesn't store your password; it keeps HN's login cookie on your phone, in
 storage only hn2 can read and that isn't included in Android backups. Log out from the account
 button to delete it.
+
+## License
+
+hn2 is released under the [MIT License](LICENSE). It bundles JetBrains Mono, under the
+[SIL Open Font License 1.1](licenses/JetBrainsMono-OFL.txt), and Mozilla's readability.js, under the
+[Apache License 2.0](licenses/readability-LICENSE.md).
 
 ## Contributing
 
