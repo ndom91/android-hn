@@ -120,8 +120,10 @@ row flattening, HTML parsing, formatting) out of composables so it stays testabl
   themselves keep the gesture.
 - **The article WebView blocks ad hosts.** `shouldInterceptRequest` answers requests (never the page
   itself) to EasyList's plain `||host^` domains, bundled in `assets/adhosts.txt`, plus the trackers
-  in `util/AdBlock.kt`. CI runs `scripts/update-adhosts.sh` before every build, so each release has
-  that day's list; the committed copy is only for local builds and a fallback if the fetch fails.
+  in `util/AdBlock.kt`. Builds use only the committed list, so a tag always builds the same APK
+  (F-Droid's reproducible builds need that). A weekly workflow (`adhosts.yml`) runs
+  `scripts/update-adhosts.sh` and commits the list when it changes; run it by hand before a release
+  for a fresher list.
   EasyList's path, option, exception and element-hiding rules are skipped; they need a filter engine.
 - **Listening is one pipeline for every engine.** The story screen extracts the text (Mozilla's
   `assets/readability.js`, run on the loaded WebView; Apache-2.0, license in `licenses/`), splits it with
