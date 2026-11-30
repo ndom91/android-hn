@@ -35,8 +35,8 @@ android {
         targetSdk = 35
         // Static literals: F-Droid reads them from source at each tag. Raise both for a release
         // (versionCode by at least 1); CI releases whenever versionName has no v<versionName> tag yet.
-        versionCode = 64
-        versionName = "0.2.3"
+        versionCode = 65
+        versionName = "0.2.4"
         // Shown in Settings. Read from git rather than CI env so every builder (CI, F-Droid, local)
         // embeds the same value for the same commit, which reproducible builds need.
         buildConfigField("String", "GIT_COMMIT", "\"$gitCommit\"")
@@ -107,6 +107,13 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    // AGP otherwise puts an encrypted dependency list, readable only by Google Play, in the APK
+    // signing block. F-Droid's scanner rejects APKs that carry it.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 }
 

@@ -1,0 +1,1 @@
+Release builds no longer include Google Play dependency metadata, so the APK is the same one F-Droid builds.
