@@ -1,0 +1,20 @@
+# Weekly PRs for library, Gradle wrapper and GitHub Actions updates, grouped so each
+# ecosystem is one PR. CI builds and tests each PR; merge only after checking a release build
+# on a device if it touches R8-sensitive libraries (see AGENTS.md).
+# sherpa-onnx isn't covered: scripts/fetch-sherpa.sh pins it to 1.13.8 on purpose.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      gradle:
+        patterns: ['*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']

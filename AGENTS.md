@@ -25,6 +25,7 @@ You need JDK 17 and the Android SDK with platform 37.1 (AGP downloads it if it's
 ./scripts/fetch-sherpa.sh        # once: downloads the sherpa-onnx library into app/libs/ (not in git)
 ./gradlew assembleFullDebug      # app/build/outputs/apk/full/debug/app-full-debug.apk
 ./gradlew testFullDebugUnitTest testFdroidDebugUnitTest   # unit tests, both flavors
+./gradlew lintFullDebug lintFdroidDebug                   # lint, both flavors (errors fail CI)
 adb install -r app/build/outputs/apk/full/debug/app-full-debug.apk
 ```
 
@@ -152,12 +153,15 @@ row flattening, HTML parsing, formatting) out of composables so it stays testabl
 ## CI and releases
 
 [.github/workflows/android.yml](.github/workflows/android.yml) runs on every push to `main`, on pull
-requests and by hand. It builds the debug APK, runs the unit tests and uploads the APK as a workflow
-artifact.
+requests and by hand. It builds the debug APK, runs lint (`lintFullDebug lintFdroidDebug`; errors
+fail the build, warnings don't) and the unit tests, and uploads the APK as a workflow artifact.
 
 A push to `main` is a release when `versionName` in `app/build.gradle.kts` has no `v<versionName>`
 tag yet. Pushes that only change docs (`*.md`, `docs/`, `fastlane/`) don't build at all. CI builds
-both flavors' release APKs, signs them with the release key and publishes a GitHub release
+both flavors' release APKs and signs them with the release key. `scripts/smoke-test.sh` then installs
+each on an emulator, opens the story list and a story, and fails the run if the app crashes, so a
+broken release build is never published. A manual run (Actions → Android → Run workflow) builds and
+smoke-tests the release APKs without publishing. If the smoke test passes, CI publishes a GitHub release
 `v<versionName>`, marked as the repo's latest, with `hn2.apk` (full), `hn2-fdroid.apk` (fdroid)
 and `hn2-debug.apk` (a full debug build, labeled as such). The newest release build is always at:
 
@@ -202,11 +206,14 @@ GitHub's `/releases/latest` skips pre-releases.
 - **Keep builds reproducible.** Nothing may embed timestamps, machine paths or CI-only values: the
   commit shown in Settings comes from `git rev-parse`, not from CI env vars.
 - **R8 runs on release builds.** sherpa-onnx and Room (WorkManager's database) need the keep rules in `app/proguard-rules.pro`
-  (both find classes by name). Check a release build on a device after adding
-  libraries that use reflection or JNI.
+  (both find classes by name). The CI smoke test only catches crashes on startup and on opening a
+  story; check a release build on a device after adding libraries that use reflection or JNI.
+- **Dependabot** (`.github/dependabot.yml`) opens a weekly PR for Gradle updates and one for GitHub
+  Actions. Dependabot PRs don't get the repo's secrets, so their debug APKs aren't signed with the
+  fixed key; that's expected.
 
 ## Workflow
 
 - Commit straight to `main`; there's no PR process for this repo.
-- Run `./gradlew assembleDebug testFullDebugUnitTest testFdroidDebugUnitTest` before pushing.
+- Run `./gradlew assembleDebug lintFullDebug lintFdroidDebug testFullDebugUnitTest testFdroidDebugUnitTest` before pushing.
 - There's no instrumented or screenshot test suite yet. UI changes need checking on a device.

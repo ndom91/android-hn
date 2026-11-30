@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -54,7 +54,7 @@ jobs:
         run: ./scripts/fetch-sherpa.sh
 
       - name: Build and test
-        run: ./gradlew assembleDebug testFullDebugUnitTest testFdroidDebugUnitTest --console=plain
+        run: ./gradlew assembleDebug lintFullDebug lintFdroidDebug testFullDebugUnitTest testFdroidDebugUnitTest --console=plain
 
       # Phones only accept an update signed with the same key as the installed app.
       - name: Check APK signing key
@@ -70,9 +70,10 @@ jobs:
           name: hn2-debug-apk
           path: app/build/outputs/apk/full/debug/app-full-debug.apk
 
+      # Release builds run on a release push, and on a manual run to test one without releasing.
       # Fails rather than publishing an unsigned APK if a secret is missing.
       - name: Build signed release
-        if: env.VERSION != ''
+        if: env.VERSION != '' || github.event_name == 'workflow_dispatch'
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           HN2_RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
@@ -85,6 +86,29 @@ jobs:
           apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$apksigner" verify --print-certs app/build/outputs/apk/full/release/app-full-release.apk
           "$apksigner" verify --print-certs app/build/outputs/apk/fdroid/release/app-fdroid-release.apk
+
+      # The emulator needs KVM, which GitHub's Linux runners have but don't open to the runner user.
+      - name: Enable KVM
+        if: env.VERSION != '' || github.event_name == 'workflow_dispatch'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Installs and opens both release APKs before anything is published. The full APK is
+      # arm64-only; Google's x86_64 images from API 30 run arm64 apps through translation.
+      - name: Smoke-test release builds on an emulator
+        if: env.VERSION != '' || github.event_name == 'workflow_dispatch'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            ./scripts/smoke-test.sh app/build/outputs/apk/full/release/app-full-release.apk
+            ./scripts/smoke-test.sh app/build/outputs/apk/fdroid/release/app-fdroid-release.apk
 
       - name: Publish release
         if: env.VERSION != ''

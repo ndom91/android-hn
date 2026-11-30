@@ -2,11 +2,13 @@ package app.hn2.listen
 
 import android.app.PendingIntent
 import android.net.Uri
+import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -59,6 +61,7 @@ class PlaybackService : MediaSessionService() {
     /** True once every chunk of the current request is in the playlist. */
     private var allQueued = false
 
+    @OptIn(UnstableApi::class) // setSessionActivity(PendingIntent) is still marked unstable in Media3.
     private suspend fun read(request: ListenRequest?) {
         allQueued = false
         player.stop()
