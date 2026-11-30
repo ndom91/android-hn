@@ -1,0 +1,1 @@
+Library updates (OkHttp 5, WorkManager 2.12, coroutines, serialization) and a fresher ad-blocking host list. Each release build is now tested on an emulator before it is published.

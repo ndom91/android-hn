@@ -35,8 +35,8 @@ android {
         targetSdk = 35
         // Static literals: F-Droid reads them from source at each tag. Raise both for a release
         // (versionCode by at least 1); CI releases whenever versionName has no v<versionName> tag yet.
-        versionCode = 63
-        versionName = "0.2.2"
+        versionCode = 64
+        versionName = "0.2.3"
         // Shown in Settings. Read from git rather than CI env so every builder (CI, F-Droid, local)
         // embeds the same value for the same commit, which reproducible builds need.
         buildConfigField("String", "GIT_COMMIT", "\"$gitCommit\"")
