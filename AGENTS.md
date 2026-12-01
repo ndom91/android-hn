@@ -211,6 +211,11 @@ GitHub's `/releases/latest` skips pre-releases.
 - **Dependabot** (`.github/dependabot.yml`) opens a weekly PR for Gradle updates and one for GitHub
   Actions. Dependabot PRs don't get the repo's secrets, so their debug APKs aren't signed with the
   fixed key; that's expected.
+- **F-Droid submission is pending.** The first merge request (fdroiddata!59914) was closed because
+  F-Droid only accepts projects at least 3 months old. **Resubmit on or after 2027-02-27.** Reuse
+  its `metadata/app.hn2.yml`, but point `Builds`, `CurrentVersion` and `CurrentVersionCode` at the
+  latest release (full commit hash of its tag). Use 0.2.4 or later: older APKs carry the Google
+  Play dependency metadata that F-Droid's `check apk` job rejects. The file must end with a newline.
 
 ## Workflow
 
