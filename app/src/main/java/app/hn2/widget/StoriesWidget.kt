@@ -17,8 +17,6 @@ import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
-import androidx.glance.action.ActionParameters
-import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.AndroidRemoteViews
@@ -52,8 +50,6 @@ import app.hn2.data.Section
 import app.hn2.ui.item.ItemActivity
 import app.hn2.ui.list.MainActivity
 import java.util.Date
-
-val ItemIdKey = ActionParameters.Key<Long>(ItemActivity.EXTRA_ITEM_ID)
 
 /** Home-screen list of stories for one section. Tapping a story opens its article. */
 class StoriesWidget : GlanceAppWidget() {
@@ -169,7 +165,7 @@ private fun StoryItem(story: WidgetStory, theme: WidgetTheme, sizes: WidgetTextS
         GlanceModifier
             .fillMaxWidth()
             .padding(vertical = spacing.story.dp)
-            .clickable(actionStartActivity<ItemActivity>(actionParametersOf(ItemIdKey to story.id))),
+            .clickable(actionStartActivity(ItemActivity.widgetIntent(context, story.id))),
     ) {
         Column(GlanceModifier.defaultWeight()) {
             AndroidRemoteViews(

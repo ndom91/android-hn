@@ -110,8 +110,10 @@ row flattening, HTML parsing, formatting) out of composables so it stays testabl
 - **The refresh icon spins while the widget loads.** A widget can only animate a few built-in views;
   the spinner is an indeterminate `ProgressBar` whose drawable is the refresh icon
   (`widget_refresh_spinner.xml`, `_light` for the Light theme; their tint matches the theme's text).
-- **Widget taps and `ItemActivity` share an extra name.** The widget passes the story ID as an
-  action parameter whose key is `ItemActivity.EXTRA_ITEM_ID`. Change both together.
+- **Widget taps use `ItemActivity.widgetIntent`, not Glance action parameters.** Glance keys a
+  tap's intent by row, so after a refresh Android matched a new tap to the task an old tap started
+  and showed the old story. The intent carries the story's URL as data to stay distinct, and
+  `CLEAR_TOP` replaces a story screen that's already open.
 - **Never put the article WebView inside another scroll container.** It is `match_parent` and
   scrolls itself. Materialistic wrapped a `wrap_content` WebView in a `NestedScrollView`, which
   cut off long pages; that is the bug this app exists to fix.

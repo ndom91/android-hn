@@ -1,0 +1,1 @@
+Tapping a story in the widget always opens that story. Before, after the widget refreshed, it could bring back the story you had opened earlier instead.
