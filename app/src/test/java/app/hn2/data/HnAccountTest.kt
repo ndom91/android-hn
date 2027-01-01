@@ -12,7 +12,7 @@ import java.io.IOException
 class HnAccountTest {
 
     @Test
-    fun replyingUsesTheCommentsOwnPageAndKeepsYouLoggedIn() = runBlocking {
+    fun commentingUsesTheParentsOwnPageAndKeepsYouLoggedIn() = runBlocking {
         val sent = mutableListOf<Request>()
         val account = pgAccount { request ->
             sent += request
@@ -23,7 +23,7 @@ class HnAccountTest {
             }
         }
 
-        account.comment(storyId = 1, parentId = 2, text = "Hi", storyHmac = "story")
+        account.comment(storyId = 1, parentId = 2, text = "Hi")
 
         assertEquals("2", sent[0].url.queryParameter("id"))
         val form = sent[1].body as FormBody

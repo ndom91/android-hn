@@ -26,8 +26,9 @@ data class ItemPage(val votes: Map<Long, VoteState>, val commentHmac: String?)
  */
 class HnAccount(client: OkHttpClient, private val prefs: SharedPreferences) {
 
-    // HN answers a successful form post with a redirect; following it would hide that.
-    private val client = client.newBuilder().followRedirects(false).build()
+    // HN answers a successful form post with a redirect; following it would hide that. No cache: HN's
+    // signed-in pages expire at once, so they'd only push useful responses out of it.
+    private val client = client.newBuilder().followRedirects(false).cache(null).build()
 
     private val _user = MutableStateFlow(prefs.getString(KEY_USER, null))
     /** The signed-in username, or null. */
@@ -76,18 +77,13 @@ class HnAccount(client: OkHttpClient, private val prefs: SharedPreferences) {
     }
 
     /** Posts [text] as a reply to [parentId], which is the story itself for a top-level comment. */
-    suspend fun comment(storyId: Long, parentId: Long, text: String, storyHmac: String?) {
-        val goto = "item?id=$storyId"
-        val hmac = if (parentId == storyId && storyHmac != null) {
-            storyHmac
-        } else {
-            // A comment's own page has its reply form. HN's reply?id= page does too, but its bare header
-            // has no profile link, so it looks signed out.
-            itemPage(parentId).commentHmac ?: throw HnException("Replies are closed here.")
-        }
+    suspend fun comment(storyId: Long, parentId: Long, text: String) {
+        // Every item's own page has its comment form. HN's reply?id= page does too, but its bare header
+        // has no profile link, so it looks signed out.
+        val hmac = itemPage(parentId).commentHmac ?: throw HnException("HN isn't taking comments here.")
         val body = FormBody.Builder()
             .add("parent", parentId.toString())
-            .add("goto", goto)
+            .add("goto", "item?id=$storyId")
             .add("hmac", hmac)
             .add("text", text)
             .build()

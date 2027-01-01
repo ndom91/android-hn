@@ -8,7 +8,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 class HnRepository(private val api: HnApi) {
 
-    /** Stories seen in lists, so opening one doesn't refetch it. */
+    /** Stories seen in lists, so opening one can show it while a fresh copy loads. */
     private val stories = ConcurrentHashMap<Long, Story>()
 
     suspend fun stories(section: Section, limit: Int = 30): List<Story> = coroutineScope {
@@ -25,16 +25,17 @@ class HnRepository(private val api: HnApi) {
             .onEach { stories[it.id] = it }
     }
 
-    suspend fun story(id: Long): Story? = stories[id] ?: api.item(id)?.also { stories[id] = it }
+    fun cachedStory(id: Long): Story? = stories[id]
 
-    /**
-     * Loads the full comment tree from Algolia. Algolia doesn't return comments in HN's ranked
-     * order, so top-level comments are re-sorted using the story's `kids`, which are ranked.
-     */
-    suspend fun comments(story: Story): List<Comment> =
-        buildCommentTree(api.commentTree(story.id), story.kids)
+    suspend fun story(id: Long): Story? = api.item(id)?.also { stories[id] = it }
+
+    suspend fun commentTree(id: Long): AlgoliaItem = api.commentTree(id)
 }
 
+/**
+ * Algolia doesn't return comments in HN's ranked order, so top-level comments are re-sorted by
+ * [rankedKids], the story's `kids`, which are ranked.
+ */
 internal fun buildCommentTree(root: AlgoliaItem, rankedKids: List<Long>): List<Comment> {
     val rank = rankedKids.withIndex().associate { (index, id) -> id to index }
     return root.children

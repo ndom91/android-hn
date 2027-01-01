@@ -2,6 +2,7 @@ package app.hn2.ui.item
 
 import app.hn2.data.HnApi
 import app.hn2.data.HnRepository
+import app.hn2.data.Section
 import app.hn2.data.fakeClient
 import app.hn2.data.page
 import app.hn2.data.pgAccount
@@ -92,6 +93,51 @@ class ItemViewModelTest {
         assertEquals("Comment posted", state.notice)
         assertNull(state.composer)
         assertNull(viewModel.drafts[1])
+    }
+
+    @Test
+    fun openingAStoryFromAListRefreshesItAndRanksCommentsByTheFreshCopy() {
+        var kids = "[10]"
+        val api = HnApi(
+            fakeClient { request ->
+                val path = request.url.encodedPath
+                page(
+                    request,
+                    when {
+                        "algolia" in request.url.host ->
+                            """{"id":1,"children":[{"id":10,"author":"a"},{"id":11,"author":"b"}]}"""
+                        path.endsWith("stories.json") -> "[1]"
+                        else -> """{"id":1,"title":"Story","kids":$kids}"""
+                    },
+                )
+            },
+        )
+        val repository = HnRepository(api)
+        runBlocking { repository.stories(Section.TOP) }
+        kids = "[11,10]"
+
+        val viewModel = ItemViewModel(repository, pgAccount { signedInPage(it) }, itemId = 1)
+
+        assertEquals(listOf(11L, 10L), viewModel.await { it.comments != null }.comments?.map { it.id })
+    }
+
+    @Test
+    fun aStoryFromAListStaysOpenWhenRefreshingItFails() {
+        var online = true
+        val api = HnApi(
+            fakeClient { request ->
+                if (!online) throw IOException("offline")
+                page(request, if (request.url.encodedPath.endsWith("stories.json")) "[1]" else """{"id":1,"title":"Story"}""")
+            },
+        )
+        val repository = HnRepository(api)
+        runBlocking { repository.stories(Section.TOP) }
+        online = false
+
+        val state = ItemViewModel(repository, pgAccount { signedInPage(it) }, itemId = 1).await { it.commentsError != null }
+
+        assertEquals("Story", state.story?.title)
+        assertNull(state.storyError)
     }
 
     /** Story 1, signed in as pg, with HN's own pages answered by [hn]. */

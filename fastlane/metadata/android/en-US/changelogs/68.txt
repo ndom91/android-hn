@@ -1,0 +1,6 @@
+- Messages such as "Comment posted" stay on screen long enough to read
+- Closing the comment box no longer loses your draft
+- Votes that fail say why
+- Opening a story refreshes its score and comment order
+- The widget keeps its stories when the connection drops
+- A crashed article page no longer closes the app

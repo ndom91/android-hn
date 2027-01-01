@@ -139,6 +139,7 @@ private fun StoryContent(
     val scope = rememberCoroutineScope()
     val header = remember { CollapsingHeaderState() }
     val listState = rememberLazyListState()
+    val rows = remember(state.comments, state.collapsed) { flattenComments(state.comments.orEmpty(), state.collapsed) }
     var fullscreen by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
 
@@ -224,6 +225,7 @@ private fun StoryContent(
                     PAGE_COMMENTS -> CommentsPage(
                         story = story,
                         state = state,
+                        rows = rows,
                         listState = listState,
                         onToggle = viewModel::toggleCollapsed,
                         onRetry = viewModel::load,
@@ -261,7 +263,7 @@ private fun StoryContent(
                         if (onArticle) {
                             fullscreen = !fullscreen
                         } else {
-                            scope.launch { scrollToNextThread(listState, state, story) }
+                            scope.launch { scrollToNextThread(listState, rows, story) }
                         }
                     },
                 ) {
