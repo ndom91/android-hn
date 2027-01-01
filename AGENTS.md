@@ -73,9 +73,11 @@ row flattening, HTML parsing, formatting) out of composables so it stays testabl
   API. `HnAccount` posts the login form and keeps HN's `user` cookie (not the password) in the
   `account` SharedPreferences; backup is off so the cookie stays on the device. A signed-in story
   page carries a vote `auth` token for every item on it and the `hmac` for its comment form;
-  replies fetch `reply?id=` for theirs. HN answers a successful action with a redirect and a
-  failure with a short text page, which becomes the error message. If a signed-in page no longer
-  shows the `id='me'` profile link, the session has ended and the app logs out.
+  replies get theirs from the parent comment's own `item?id=` page. Don't use `reply?id=`: its bare
+  header has no profile link, so it looks signed out. HN answers a successful action with a redirect
+  and a failure with a short text page, which becomes the error message. The app logs out only when
+  HN rejects the cookie by clearing it (`Set-Cookie: user=;`), not because a page lacks the
+  `id='me'` profile link.
 - Algolia lists new comments after a few minutes, so a comment you post is added to the tree
   locally (`withReply`) with a negative stand-in id. It can't be voted on or replied to until a
   reload picks up the real one.

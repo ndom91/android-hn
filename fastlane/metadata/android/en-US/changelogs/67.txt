@@ -1,0 +1,1 @@
+Replying to a comment no longer logs you out. hn2 now ends your session only when Hacker News says it's over.
