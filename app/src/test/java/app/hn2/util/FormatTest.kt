@@ -35,6 +35,15 @@ class FormatTest {
     }
 
     @Test
+    fun `httpsVersion upgrades plain http addresses only`() {
+        assertEquals("https://example.com/a?b=http://c.com#d", httpsVersion("http://example.com/a?b=http://c.com#d"))
+        assertEquals("https://example.com", httpsVersion("HTTP://example.com"))
+        assertNull(httpsVersion("https://example.com/"))
+        // https would need another port, which there's no way to guess.
+        assertNull(httpsVersion("http://example.com:8080/"))
+    }
+
+    @Test
     fun `samePage ignores scheme, www, trailing slash and fragment`() {
         assertTrue(samePage("http://example.com/post", "https://www.example.com/post/#top"))
         assertFalse(samePage("https://example.com/post", "https://example.com/other"))

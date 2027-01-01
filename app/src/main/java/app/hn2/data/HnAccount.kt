@@ -6,6 +6,7 @@ import app.hn2.util.isSignedIn
 import app.hn2.util.pageMessage
 import app.hn2.util.parseHiddenInput
 import app.hn2.util.parseVotes
+import app.hn2.util.rejectsSession
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,7 +15,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
-import java.net.URLEncoder
 
 /** What a story page offers the signed-in user: vote tokens, and the form to comment on it. */
 data class ItemPage(val votes: Map<Long, VoteState>, val commentHmac: String?)
@@ -26,8 +26,9 @@ data class ItemPage(val votes: Map<Long, VoteState>, val commentHmac: String?)
  */
 class HnAccount(client: OkHttpClient, private val prefs: SharedPreferences) {
 
-    // HN answers a successful form post with a redirect; following it would hide that.
-    private val client = client.newBuilder().followRedirects(false).build()
+    // HN answers a successful form post with a redirect; following it would hide that. No cache: HN's
+    // signed-in pages expire at once, so they'd only push useful responses out of it.
+    private val client = client.newBuilder().followRedirects(false).cache(null).build()
 
     private val _user = MutableStateFlow(prefs.getString(KEY_USER, null))
     /** The signed-in username, or null. */
@@ -76,42 +77,47 @@ class HnAccount(client: OkHttpClient, private val prefs: SharedPreferences) {
     }
 
     /** Posts [text] as a reply to [parentId], which is the story itself for a top-level comment. */
-    suspend fun comment(storyId: Long, parentId: Long, text: String, storyHmac: String?) {
-        val goto = "item?id=$storyId"
-        val hmac = if (parentId == storyId && storyHmac != null) {
-            storyHmac
-        } else {
-            val form = page("reply?id=$parentId&goto=${URLEncoder.encode(goto, "UTF-8")}")
-            parseHiddenInput(form, "hmac") ?: throw HnException(pageMessage(form) ?: "Replies are closed here.")
-        }
+    suspend fun comment(storyId: Long, parentId: Long, text: String) {
+        // Every item's own page has its comment form. HN's reply?id= page does too, but its bare header
+        // has no profile link, so it looks signed out.
+        val hmac = itemPage(parentId).commentHmac ?: throw HnException("HN isn't taking comments here.")
         val body = FormBody.Builder()
             .add("parent", parentId.toString())
-            .add("goto", goto)
+            .add("goto", "item?id=$storyId")
             .add("hmac", hmac)
             .add("text", text)
             .build()
         submit(Request.Builder().url("$HN/comment").post(body).withCookie().build(), "Couldn't post your comment")
     }
 
-    /** A signed-in page. If HN no longer knows the cookie, you're logged out. */
     private suspend fun page(path: String): String {
-        val html = client.fetch(get(path)) { response ->
+        val html = send(get(path)) { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
             response.body?.string().orEmpty()
         }
-        if (!isSignedIn(html)) {
-            logout()
-            throw HnException("Your HN session has ended. Log in again.")
-        }
+        // HN didn't reject the cookie, so this is some other page, such as a rate limit notice.
+        if (!isSignedIn(html)) throw IOException(pageMessage(html) ?: "HN didn't load the page. Try again.")
         return html
     }
 
     /** HN redirects after an action that worked, and otherwise answers with a page explaining why not. */
     private suspend fun submit(request: Request, fallback: String) {
-        val failure = client.fetch(request) { response: Response ->
+        val failure = send(request) { response: Response ->
             if (response.isRedirect) null else pageMessage(response.body?.string().orEmpty()) ?: fallback
         }
         if (failure != null) throw HnException(failure)
+    }
+
+    /**
+     * Sends a signed-in request. You're logged out only if HN rejects the cookie, never because a page
+     * merely looks signed out: that would throw away a working session.
+     */
+    private suspend fun <T> send(request: Request, read: (Response) -> T): T = client.fetch(request) { response ->
+        if (rejectsSession(response.headers("Set-Cookie"))) {
+            logout()
+            throw HnException("Your HN session has ended. Log in again.")
+        }
+        read(response)
     }
 
     private fun get(path: String) = Request.Builder().url("$HN/$path").withCookie().build()

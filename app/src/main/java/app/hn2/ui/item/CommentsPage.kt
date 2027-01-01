@@ -74,6 +74,7 @@ private val ElbowRadius = 7.dp
 fun CommentsPage(
     story: Story,
     state: ItemUiState,
+    rows: List<CommentRow>,
     listState: LazyListState,
     onToggle: (Long) -> Unit,
     onRetry: () -> Unit,
@@ -118,7 +119,7 @@ fun CommentsPage(
                     modifier = Modifier.fillMaxWidth().padding(48.dp),
                 )
             }
-            else -> itemsIndexed(state.rows, key = { _, row -> row.comment.id }) { index, row ->
+            else -> itemsIndexed(rows, key = { _, row -> row.comment.id }) { index, row ->
                 CommentItem(
                     row,
                     dividerAbove = row.depth == 0 && (index > 0 || story.hasText),
@@ -336,10 +337,10 @@ private fun Modifier.threadLines(row: CommentRow, topPadding: Dp, color: Color):
 private val Story.hasText: Boolean get() = !text.isNullOrBlank()
 
 /** Scrolls to the next top-level comment below the one at the top of the screen. */
-suspend fun scrollToNextThread(listState: LazyListState, state: ItemUiState, story: Story) {
+suspend fun scrollToNextThread(listState: LazyListState, rows: List<CommentRow>, story: Story) {
     // The story's own text, when it has some, is the list's first item.
     val offset = if (story.hasText) 1 else 0
     val current = listState.firstVisibleItemIndex - offset
-    val next = state.rows.withIndex().firstOrNull { (index, row) -> index > current && row.depth == 0 }
+    val next = rows.withIndex().firstOrNull { (index, row) -> index > current && row.depth == 0 }
     if (next != null) listState.animateScrollToItem(next.index + offset)
 }

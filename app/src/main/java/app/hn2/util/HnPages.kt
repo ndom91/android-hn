@@ -39,6 +39,9 @@ fun parseHiddenInput(html: String, name: String): String? =
 /** Signed-in pages link to your profile from the top bar as `<a id='me' …>`. */
 fun isSignedIn(html: String): Boolean = Regex("""\bid=['"]me['"]""").containsMatchIn(html)
 
+/** HN answers a session cookie it no longer accepts by clearing it: `Set-Cookie: user=; Expires=…1970…`. */
+fun rejectsSession(setCookies: List<String>): Boolean = setCookies.any { it.substringBefore(';').trim() == "user=" }
+
 private val TAG = Regex("<[^>]+>")
 private val SCRIPT_OR_STYLE = Regex("<(script|style)[^>]*>.*?</\\1>", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
 private val SPACES = Regex("\\s+")

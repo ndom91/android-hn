@@ -1,5 +1,6 @@
 package app.hn2.ui.item
 
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.hn2.data.Comment
@@ -7,11 +8,13 @@ import app.hn2.data.HnAccount
 import app.hn2.data.HnException
 import app.hn2.data.HnRepository
 import app.hn2.data.Story
+import app.hn2.data.buildCommentTree
 import app.hn2.data.withReply
 import app.hn2.util.VoteState
 import app.hn2.util.plainTextToHtml
 import app.hn2.util.runSuspendCatching
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,9 +43,7 @@ data class ItemUiState(
     val composer: Composer? = null,
     /** A one-off message for the snackbar. */
     val notice: String? = null,
-) {
-    val rows: List<CommentRow> by lazy { flattenComments(comments.orEmpty(), collapsed) }
-}
+)
 
 class ItemViewModel(
     private val repository: HnRepository,
@@ -53,21 +54,16 @@ class ItemViewModel(
     private val _state = MutableStateFlow(ItemUiState())
     val state: StateFlow<ItemUiState> = _state.asStateFlow()
 
-    private var loadJob: Job? = null
+    /** Unsent comments by the item they reply to. Compose state, since a text field can't lag behind typing. */
+    val drafts: MutableMap<Long, String> = mutableStateMapOf()
 
-    /** The story page's comment form token, saving a request when you comment on the story. */
-    private var storyHmac: String? = null
+    private var loadJob: Job? = null
 
     init {
         load()
         viewModelScope.launch {
             account.user.collect { user ->
-                if (user == null) {
-                    storyHmac = null
-                    _state.update { it.copy(votes = emptyMap()) }
-                } else {
-                    loadVotes()
-                }
+                if (user == null) _state.update { it.copy(votes = emptyMap()) } else loadVotes()
             }
         }
     }
@@ -75,17 +71,25 @@ class ItemViewModel(
     fun load() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            _state.update { it.copy(storyError = null, commentsError = null) }
-            val story = runSuspendCatching { repository.story(itemId) }.getOrElse { error ->
-                _state.update { it.copy(storyError = error.message ?: "Couldn't load story") }
-                return@launch
-            }
+            // The copy from a list shows at once, but its score and comment ranking may be hours old.
+            val cached = repository.cachedStory(itemId)
+            _state.update { it.copy(story = cached ?: it.story, storyError = null, commentsError = null) }
+            val tree = async { runSuspendCatching { repository.commentTree(itemId) } }
+            val story = runSuspendCatching { repository.story(itemId) }
+                .recover { error -> cached ?: throw error }
+                .getOrElse { error ->
+                    tree.cancel()
+                    _state.update { it.copy(storyError = error.message ?: "Couldn't load story") }
+                    return@launch
+                }
             if (story == null) {
+                tree.cancel()
                 _state.update { it.copy(storyError = "Story not found") }
                 return@launch
             }
             _state.update { it.copy(story = story) }
-            runSuspendCatching { repository.comments(story) }
+            tree.await()
+                .map { buildCommentTree(it, rankedKids = story.kids) }
                 .onSuccess { comments -> _state.update { it.copy(comments = comments) } }
                 .onFailure { error ->
                     _state.update { it.copy(commentsError = error.message ?: "Couldn't load comments") }
@@ -95,11 +99,8 @@ class ItemViewModel(
 
     private suspend fun loadVotes() {
         runSuspendCatching { account.itemPage(itemId) }
-            .onSuccess { page ->
-                storyHmac = page.commentHmac
-                // Votes made while this loaded are newer than the page, so they win.
-                _state.update { it.copy(votes = page.votes + it.votes) }
-            }
+            // Votes made while this loaded are newer than the page, so they win.
+            .onSuccess { page -> _state.update { it.copy(votes = page.votes + it.votes) } }
             // Votes are extra; only say something if the session has ended.
             .onFailure { error -> if (error is HnException) notify(error.message) }
     }
@@ -114,10 +115,17 @@ class ItemViewModel(
     /** Upvotes, or takes back an upvote. Shows the result straight away and undoes it if HN refuses. */
     fun toggleVote(id: Long) {
         viewModelScope.launch {
+            val known = _state.value.votes[id]
             // Very long threads span several HN pages; fetch the comment's own page for its token.
-            val vote = _state.value.votes[id]
-                ?: runSuspendCatching { account.itemPage(id).votes[id] }.getOrNull()
+            val vote = known
+                ?: runSuspendCatching { account.itemPage(id).votes[id] }
+                    .getOrElse { error -> return@launch notify(error.message ?: "Couldn't vote") }
                 ?: return@launch notify("HN doesn't allow voting on this.")
+            // It wasn't shown as upvoted, so the tap meant "upvote", and that's already done.
+            if (known == null && vote.voted) {
+                _state.update { it.copy(votes = it.votes + (id to vote)) }
+                return@launch
+            }
             val up = !vote.voted
             setVote(id, vote.copy(voted = up))
             runSuspendCatching { account.vote(id, vote, up) }.onFailure { error ->
@@ -145,13 +153,16 @@ class ItemViewModel(
         _state.update { if (it.composer?.sending == true) it else it.copy(composer = null) }
     }
 
-    fun post(text: String) {
+    /** Posts the open comment box's draft. */
+    fun post() {
         val composer = _state.value.composer ?: return
+        val text = drafts[composer.parentId].orEmpty()
         if (composer.sending || text.isBlank()) return
         _state.update { it.copy(composer = composer.copy(sending = true, error = null)) }
         viewModelScope.launch {
-            runSuspendCatching { account.comment(itemId, composer.parentId, text.trim(), storyHmac) }
+            runSuspendCatching { account.comment(itemId, composer.parentId, text.trim()) }
                 .onSuccess {
+                    drafts.remove(composer.parentId)
                     // Algolia takes a few minutes to list a new comment, so add it here meanwhile.
                     val mine = Comment(
                         id = -System.currentTimeMillis(),
@@ -177,9 +188,7 @@ class ItemViewModel(
         }
     }
 
-    private fun notify(message: String?) {
-        if (message != null) _state.update { it.copy(notice = message) }
-    }
+    private fun notify(message: String) = _state.update { it.copy(notice = message) }
 
     fun noticeShown() {
         _state.update { it.copy(notice = null) }

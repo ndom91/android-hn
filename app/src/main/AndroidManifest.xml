@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Cleartext: some stories link to sites that only have http://. The article view tries https://
+         first, and everything else the app loads is https://. -->
     <application
         android:name=".Hn2App"
         android:allowBackup="false"
@@ -15,6 +17,7 @@
         android:label="@string/app_name"
         android:enableOnBackInvokedCallback="true"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
         android:theme="@style/Theme.Hn2">
 
         <activity

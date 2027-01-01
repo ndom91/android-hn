@@ -28,9 +28,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -41,11 +38,17 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-/** The comment box, as a sheet over the thread. Keeps your draft if the screen rotates. */
+/** The comment box, as a sheet over the thread. [drafts] outlive the sheet, so closing it loses nothing. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CommentComposerSheet(composer: Composer, storyTitle: String, onSend: (String) -> Unit, onDismiss: () -> Unit) {
-    var text by rememberSaveable(composer.parentId) { mutableStateOf("") }
+fun CommentComposerSheet(
+    composer: Composer,
+    storyTitle: String,
+    drafts: MutableMap<Long, String>,
+    onSend: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val text = drafts[composer.parentId].orEmpty()
     val focus = remember { FocusRequester() }
     val colors = MaterialTheme.colorScheme
     // While a comment is sending, the sheet stays open so you see whether it worked.
@@ -84,7 +87,7 @@ fun CommentComposerSheet(composer: Composer, storyTitle: String, onSend: (String
             }
             OutlinedTextField(
                 value = text,
-                onValueChange = { text = it },
+                onValueChange = { drafts[composer.parentId] = it },
                 placeholder = { Text("Write something thoughtful") },
                 enabled = !composer.sending,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -99,7 +102,7 @@ fun CommentComposerSheet(composer: Composer, storyTitle: String, onSend: (String
                 color = if (composer.error != null) colors.error else colors.onSurfaceVariant,
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = { onSend(text) }, enabled = !composer.sending && text.isNotBlank()) {
+                Button(onClick = onSend, enabled = !composer.sending && text.isNotBlank()) {
                     if (composer.sending) {
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.onPrimary)
                     } else {

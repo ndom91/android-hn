@@ -72,10 +72,12 @@ row flattening, HTML parsing, formatting) out of composables so it stays testabl
 - Logging in, voting and commenting go through news.ycombinator.com itself, since HN has no write
   API. `HnAccount` posts the login form and keeps HN's `user` cookie (not the password) in the
   `account` SharedPreferences; backup is off so the cookie stays on the device. A signed-in story
-  page carries a vote `auth` token for every item on it and the `hmac` for its comment form;
-  replies fetch `reply?id=` for theirs. HN answers a successful action with a redirect and a
-  failure with a short text page, which becomes the error message. If a signed-in page no longer
-  shows the `id='me'` profile link, the session has ended and the app logs out.
+  page carries a vote `auth` token for every item on it and the `hmac` for its comment form. A
+  comment fetches its `hmac` from the parent's own `item?id=` page when it's sent, so it's never
+  stale. Don't use `reply?id=`: its bare header has no profile link, so it looks signed out. HN
+  answers a successful action with a redirect and a failure with a short text page, which becomes
+  the error message. The app logs out only when HN rejects the cookie by clearing it
+  (`Set-Cookie: user=;`), not because a page lacks the `id='me'` profile link.
 - Algolia lists new comments after a few minutes, so a comment you post is added to the tree
   locally (`withReply`) with a negative stand-in id. It can't be voted on or replied to until a
   reload picks up the real one.
@@ -117,10 +119,17 @@ row flattening, HTML parsing, formatting) out of composables so it stays testabl
 - **Never put the article WebView inside another scroll container.** It is `match_parent` and
   scrolls itself. Materialistic wrapped a `wrap_content` WebView in a `NestedScrollView`, which
   cut off long pages; that is the bug this app exists to fix.
+- **A WebView's page can die without the app.** `onRenderProcessGone` must return true or Android
+  kills the app too. That WebView can't be reused, so the story screen drops it and offers a retry.
 - **Swiping off the article is custom.** A WebView eats every touch, so the pager has user scrolling
   turned off on the article page, and `Modifier.swipeFromArticle` (`ui/item/ArticleSwipe.kt`)
-  catches mostly-horizontal drags first and drives the pager. Pages that can scroll sideways
-  themselves keep the gesture.
+  watches drags first and drives the pager. It takes over only quick sideways swipes, or slow ones
+  across most of the screen. Smaller and slower drags stay with the page, because a WebView can't
+  say when a code block or table inside it scrolls sideways. Pages that scroll sideways as a whole
+  keep the gesture.
+- **`http://` stories load over `https://` first** (`HttpsFirst` in `ui/item/ArticleWebView.kt`), and
+  over `http://` only if that fails or shows nothing within 5 seconds. Cleartext traffic is allowed
+  in the manifest for this alone; everything else must use `https://`.
 - **The article WebView blocks ad hosts.** `shouldInterceptRequest` answers requests (never the page
   itself) to EasyList's plain `||host^` domains, bundled in `assets/adhosts.txt`, plus the trackers
   in `util/AdBlock.kt`. Builds use only the committed list, so a tag always builds the same APK

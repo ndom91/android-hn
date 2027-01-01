@@ -35,8 +35,8 @@ android {
         targetSdk = 35
         // Static literals: F-Droid reads them from source at each tag. Raise both for a release
         // (versionCode by at least 1); CI releases whenever versionName has no v<versionName> tag yet.
-        versionCode = 66
-        versionName = "0.2.5"
+        versionCode = 69
+        versionName = "0.2.8"
         // Shown in Settings. Read from git rather than CI env so every builder (CI, F-Droid, local)
         // embeds the same value for the same commit, which reproducible builds need.
         buildConfigField("String", "GIT_COMMIT", "\"$gitCommit\"")
@@ -149,4 +149,5 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
