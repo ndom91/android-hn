@@ -6,14 +6,11 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
 import java.io.IOException
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 /** The phone's own text-to-speech engine (usually Google's), with its offline voices. */
 class SystemSpeechEngine private constructor(private val tts: TextToSpeech) : SpeechEngine {
@@ -80,17 +77,18 @@ class SystemSpeechEngine private constructor(private val tts: TextToSpeech) : Sp
 
         private fun Voice.notInstalled() = TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED in features.orEmpty()
 
-        private suspend fun connect(context: Context): TextToSpeech = suspendCancellableCoroutine { cont ->
-            lateinit var tts: TextToSpeech
-            tts = TextToSpeech(context.applicationContext) { status ->
-                if (status == TextToSpeech.SUCCESS) {
-                    cont.resume(tts)
-                } else {
-                    tts.shutdown()
-                    cont.resumeWithException(IOException("This phone has no text-to-speech engine"))
-                }
+        private suspend fun connect(context: Context): TextToSpeech {
+            // With no engine installed, Android reports the failure before the constructor returns, so
+            // the callback can't use the TextToSpeech itself.
+            val status = CompletableDeferred<Int>()
+            val tts = TextToSpeech(context.applicationContext) { status.complete(it) }
+            try {
+                if (status.await() != TextToSpeech.SUCCESS) throw IOException("This phone has no text-to-speech engine")
+                return tts
+            } catch (e: Exception) {
+                tts.shutdown()
+                throw e
             }
-            cont.invokeOnCancellation { tts.shutdown() }
         }
     }
 }

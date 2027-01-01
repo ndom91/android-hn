@@ -27,4 +27,4 @@ suspend fun <T> OkHttpClient.fetch(request: Request, read: (Response) -> T): T =
     }
 
 /** An error HN reported in words, like "You're posting too fast". Its message is fit to show. */
-class HnException(message: String) : Exception(message)
+class HnException(override val message: String) : Exception(message)

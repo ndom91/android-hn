@@ -12,11 +12,15 @@ class HnRepository(private val api: HnApi) {
     private val stories = ConcurrentHashMap<Long, Story>()
 
     suspend fun stories(section: Section, limit: Int = 30): List<Story> = coroutineScope {
-        api.storyIds(section)
+        val results = api.storyIds(section)
             .take(limit)
-            .map { id -> async { runSuspendCatching { api.item(id) }.getOrNull() } }
+            .map { id -> async { runSuspendCatching { api.item(id) } } }
             .awaitAll()
-            .filterNotNull()
+        // A few missing stories don't matter, but if all failed the connection dropped: say so, or the
+        // empty list would replace the stories already shown.
+        if (results.isNotEmpty() && results.all { it.isFailure }) results.first().getOrThrow()
+        results
+            .mapNotNull { it.getOrNull() }
             .filter { !it.dead && !it.deleted }
             .onEach { stories[it.id] = it }
     }

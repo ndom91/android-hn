@@ -65,6 +65,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -151,14 +152,20 @@ private fun StoryContent(
     var progress by remember { mutableIntStateOf(0) }
     var canGoBack by remember { mutableStateOf(false) }
     var pageUrl by remember { mutableStateOf(articleUrl) }
-    val webView = remember(articleUrl) {
-        articleUrl?.let { url ->
+    var articleCrashed by remember { mutableStateOf(false) }
+    // Null for text posts, and after the page crashed until you retry.
+    val webView = remember(articleUrl, articleCrashed) {
+        articleUrl?.takeIf { !articleCrashed }?.let { url ->
             createArticleWebView(
                 context,
                 onProgress = { progress = it },
                 onNavigation = {
                     canGoBack = it.canGoBack()
                     pageUrl = it.url
+                },
+                onCrash = {
+                    articleCrashed = true
+                    fullscreen = false
                 },
             ).apply { loadUrl(url) }
         }
@@ -205,7 +212,7 @@ private fun StoryContent(
                 state = pagerState,
                 beyondViewportPageCount = 1,
                 // Over the article, swipes are handled by swipeFromArticle so the page keeps its own gestures.
-                userScrollEnabled = pagerState.settledPage != PAGE_ARTICLE,
+                userScrollEnabled = pagerState.settledPage != PAGE_ARTICLE || webView == null,
                 modifier = Modifier
                     .fillMaxSize()
                     // HorizontalPager only clips sideways; without this a loading WebView paints over the header.
@@ -223,7 +230,12 @@ private fun StoryContent(
                         onVote = { id -> signedIn { viewModel.toggleVote(id) } },
                         onReply = { comment -> signedIn { viewModel.openComposer(comment) } },
                     )
-                    PAGE_ARTICLE -> if (webView != null) ArticlePage(webView, progress)
+                    PAGE_ARTICLE -> if (webView != null) {
+                        // AndroidView keeps its first view, so a new WebView needs a new one.
+                        key(webView) { ArticlePage(webView, progress) }
+                    } else {
+                        ErrorMessage("The article stopped working", onRetry = { articleCrashed = false })
+                    }
                 }
             }
 
@@ -285,12 +297,20 @@ private fun StoryContent(
 
     state.notice?.let { notice ->
         LaunchedEffect(notice) {
-            viewModel.noticeShown()
             snackbar.showSnackbar(notice)
+            // Only now: clearing the notice ends this effect, which would take the snackbar with it.
+            viewModel.noticeShown()
         }
     }
     state.composer?.let { composer ->
-        CommentComposerSheet(composer, story.title, onSend = viewModel::post, onDismiss = viewModel::closeComposer)
+        CommentComposerSheet(
+            composer = composer,
+            storyTitle = story.title,
+            drafts = viewModel.drafts,
+            // If the session ended while you were writing, log in over the draft and then send it.
+            onSend = { signedIn(viewModel::post) },
+            onDismiss = viewModel::closeComposer,
+        )
     }
     afterLogin?.let { action ->
         LoginDialog(onDismiss = { afterLogin = null }, onLoggedIn = action)

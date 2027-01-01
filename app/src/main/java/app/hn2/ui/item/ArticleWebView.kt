@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.view.ViewGroup
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -24,6 +25,7 @@ fun createArticleWebView(
     context: Context,
     onProgress: (Int) -> Unit,
     onNavigation: (WebView) -> Unit,
+    onCrash: () -> Unit,
 ): WebView = WebView(context).apply {
     layoutParams = ViewGroup.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -63,6 +65,13 @@ fun createArticleWebView(
 
         override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) =
             onNavigation(view)
+
+        // Pages run in a separate process, which can crash or be killed to free memory. Unless this
+        // returns true, Android then kills the app too. The WebView is unusable afterwards.
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            onCrash()
+            return true
+        }
     }
     // WebView can't render PDFs and other downloads; hand them to the system.
     setDownloadListener { url, _, _, _, _ -> openExternally(context, Uri.parse(url)) }

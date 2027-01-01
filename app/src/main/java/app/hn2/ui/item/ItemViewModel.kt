@@ -1,5 +1,6 @@
 package app.hn2.ui.item
 
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.hn2.data.Comment
@@ -52,6 +53,9 @@ class ItemViewModel(
 
     private val _state = MutableStateFlow(ItemUiState())
     val state: StateFlow<ItemUiState> = _state.asStateFlow()
+
+    /** Unsent comments by the item they reply to. Compose state, since a text field can't lag behind typing. */
+    val drafts: MutableMap<Long, String> = mutableStateMapOf()
 
     private var loadJob: Job? = null
 
@@ -114,10 +118,17 @@ class ItemViewModel(
     /** Upvotes, or takes back an upvote. Shows the result straight away and undoes it if HN refuses. */
     fun toggleVote(id: Long) {
         viewModelScope.launch {
+            val known = _state.value.votes[id]
             // Very long threads span several HN pages; fetch the comment's own page for its token.
-            val vote = _state.value.votes[id]
-                ?: runSuspendCatching { account.itemPage(id).votes[id] }.getOrNull()
+            val vote = known
+                ?: runSuspendCatching { account.itemPage(id).votes[id] }
+                    .getOrElse { error -> return@launch notify(error.message ?: "Couldn't vote") }
                 ?: return@launch notify("HN doesn't allow voting on this.")
+            // It wasn't shown as upvoted, so the tap meant "upvote", and that's already done.
+            if (known == null && vote.voted) {
+                _state.update { it.copy(votes = it.votes + (id to vote)) }
+                return@launch
+            }
             val up = !vote.voted
             setVote(id, vote.copy(voted = up))
             runSuspendCatching { account.vote(id, vote, up) }.onFailure { error ->
@@ -145,13 +156,16 @@ class ItemViewModel(
         _state.update { if (it.composer?.sending == true) it else it.copy(composer = null) }
     }
 
-    fun post(text: String) {
+    /** Posts the open comment box's draft. */
+    fun post() {
         val composer = _state.value.composer ?: return
+        val text = drafts[composer.parentId].orEmpty()
         if (composer.sending || text.isBlank()) return
         _state.update { it.copy(composer = composer.copy(sending = true, error = null)) }
         viewModelScope.launch {
             runSuspendCatching { account.comment(itemId, composer.parentId, text.trim(), storyHmac) }
                 .onSuccess {
+                    drafts.remove(composer.parentId)
                     // Algolia takes a few minutes to list a new comment, so add it here meanwhile.
                     val mine = Comment(
                         id = -System.currentTimeMillis(),
@@ -177,9 +191,7 @@ class ItemViewModel(
         }
     }
 
-    private fun notify(message: String?) {
-        if (message != null) _state.update { it.copy(notice = message) }
-    }
+    private fun notify(message: String) = _state.update { it.copy(notice = message) }
 
     fun noticeShown() {
         _state.update { it.copy(notice = null) }
