@@ -159,6 +159,7 @@ private fun StoryContent(
         articleUrl?.takeIf { !articleCrashed }?.let { url ->
             createArticleWebView(
                 context,
+                url,
                 onProgress = { progress = it },
                 onNavigation = {
                     canGoBack = it.canGoBack()
@@ -168,7 +169,7 @@ private fun StoryContent(
                     articleCrashed = true
                     fullscreen = false
                 },
-            ).apply { loadUrl(url) }
+            )
         }
     }
     DisposableEffect(webView) { onDispose { webView?.destroy() } }

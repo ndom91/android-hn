@@ -123,8 +123,13 @@ row flattening, HTML parsing, formatting) out of composables so it stays testabl
   kills the app too. That WebView can't be reused, so the story screen drops it and offers a retry.
 - **Swiping off the article is custom.** A WebView eats every touch, so the pager has user scrolling
   turned off on the article page, and `Modifier.swipeFromArticle` (`ui/item/ArticleSwipe.kt`)
-  catches mostly-horizontal drags first and drives the pager. Pages that can scroll sideways
-  themselves keep the gesture.
+  watches drags first and drives the pager. It takes over only quick sideways swipes, or slow ones
+  across most of the screen. Smaller and slower drags stay with the page, because a WebView can't
+  say when a code block or table inside it scrolls sideways. Pages that scroll sideways as a whole
+  keep the gesture.
+- **`http://` stories load over `https://` first** (`HttpsFirst` in `ui/item/ArticleWebView.kt`), and
+  over `http://` only if that fails or shows nothing within 5 seconds. Cleartext traffic is allowed
+  in the manifest for this alone; everything else must use `https://`.
 - **The article WebView blocks ad hosts.** `shouldInterceptRequest` answers requests (never the page
   itself) to EasyList's plain `||host^` domains, bundled in `assets/adhosts.txt`, plus the trackers
   in `util/AdBlock.kt`. Builds use only the committed list, so a tag always builds the same APK

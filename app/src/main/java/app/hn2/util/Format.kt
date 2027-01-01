@@ -28,6 +28,12 @@ fun domainOf(url: String?): String? {
 
 fun hnItemUrl(id: Long) = "https://news.ycombinator.com/item?id=$id"
 
+private val PLAIN_HTTP = Regex("^http://([^/?#:]+)(?=[/?#]|$)", RegexOption.IGNORE_CASE)
+
+/** The `https://` address to try instead of an `http://` [url], or null if it isn't one or names a port. */
+fun httpsVersion(url: String): String? =
+    if (PLAIN_HTTP.containsMatchIn(url)) PLAIN_HTTP.replace(url, "https://$1") else null
+
 /**
  * True if [a] and [b] are the same page once the scheme, "www.", a trailing slash and the #fragment
  * are ignored, which sites change freely when they redirect.

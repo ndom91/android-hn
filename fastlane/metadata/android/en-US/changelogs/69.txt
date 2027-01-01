@@ -1,0 +1,2 @@
+- Small or slow sideways swipes now scroll wide code blocks and tables in an article. A quick or full swipe still goes to the comments.
+- Stories with http:// links open again, over https:// when the site has it
